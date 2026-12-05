@@ -4,6 +4,9 @@
 # copy never runs this test again). Every secret is generated here at run time; none is committed.
 # tests/check full runs it; alone: bash tests/gate-test.sh (exit 0 = every case as planned).
 set -uo pipefail
+# A hook in a linked worktree exports GIT_DIR; left set, every git -C <fixture> below would write
+# the real repo's config and the gate would check the real repo instead of the fixture.
+while read -r v; do unset "$v"; done < <(git rev-parse --local-env-vars)
 H=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0 n=0
@@ -76,10 +79,14 @@ git -C "$d" rm -q --cached tests/check  # still runs from the work tree, but is 
 expect 1 "no shell scripts" "$d" tests/check fast -- "no shell scripts found"
 
 # Missing or wrong-version tool: exit 2, never a pass
-without() {  # a PATH without tool $1: drop every dir that holds it, put the other tools back via links
-  local IFS=: p out='' b=$T/no-$1 t; mkdir -p "$b"
-  for t in git python3 node jq betterleaks agnix shellcheck; do [ "$t" = "$1" ] || ln -sf "$(command -v "$t")" "$b/$t"; done
-  for p in $PATH; do [ -x "$p/$1" ] || out+=:$p; done; echo "$b$out"
+without() {  # a PATH without tool $1: each dir holding it becomes a dir of links to everything else in it
+  local IFS=: p out='' i=0 b f   # (dropping the dir would hide bash, env, mktemp too when it is /usr/bin)
+  for p in $PATH; do
+    if [ -x "$p/$1" ]; then
+      i=$((i + 1)); b=$T/no-$1-$i; mkdir -p "$b"
+      for f in "$p"/*; do [ "${f##*/}" = "$1" ] || ln -s "$f" "$b/"; done; out+=:$b
+    else out+=:$p; fi
+  done; echo "${out#:}"
 }
 d=$(repo)
 expect 2 "fast without betterleaks" "$d" env PATH="$(without betterleaks)" tests/check fast -- "missing tool: betterleaks"
