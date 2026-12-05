@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Local quality gate of this repository. Checks the git repo of the current directory.
+#   tests/check fast    pre-commit: the staged snapshot -- secrets in the staged diff,
+#                       agnix on the Claude plugin, ShellCheck on the shell scripts
+#   tests/check full    pre-push: the same on the work tree, secrets in the whole history,
+#                       then the selftests and this gate's own fixture test (tests/gate-test.sh)
+#   tests/check setup   install the pinned tools into ~/.local/bin (sha256-checked)
+#                       and point git at .githooks/
+# Exit 0 passed, 1 findings, 2 a tool is missing or the usage is wrong. Never fixes anything.
+set -uo pipefail
+mode=${1:-}
+[[ $mode = fast || $mode = full || $mode = setup ]] || { echo "usage: tests/check fast|full|setup" >&2; exit 2; }
+R=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "check: not inside a git repo" >&2; exit 2; }
+cd "$R" || exit 2
+
+# <tool> <version cmd> <version regex> <linux x64 release url> <sha256> <path in the tarball>
+# Betterleaks: the v1 line only. Never run it with --validation or -v: they call provider APIs.
+pins=(
+  "betterleaks version ^v?1\. https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_x64.tar.gz c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e betterleaks"
+  "agnix --version ^agnix.0\.61\. https://github.com/agent-sh/agnix/releases/download/v0.61.0/agnix-x86_64-unknown-linux-gnu.tar.gz cfc8f4c5a51d023bbc8742fb84f420b12d3d49b621c8ccfb7382c5f73944ad09 agnix"
+  "shellcheck --version version:.0\.11\. https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6 shellcheck-v0.11.0/shellcheck"
+)
+pinned() { [[ $("$1" "$2" 2>/dev/null) =~ $3 ]]; }
+
+if [ "$mode" = setup ]; then
+  for p in "${pins[@]}"; do
+    read -r t vcmd want url sum member <<<"$p"
+    pinned "$t" "$vcmd" "$want" && { echo "have $t"; continue; }
+    tmp=$(mktemp -d)
+    if curl -fsSL -o "$tmp/t.tgz" "$url" && echo "$sum  $tmp/t.tgz" | sha256sum -c --quiet - &&
+       tar -xzf "$tmp/t.tgz" -C "$tmp" "$member"; then
+      mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp/$member" "$HOME/.local/bin/$t" && echo "installed $t from $url"
+    else rm -rf "$tmp"; echo "check: $t install failed" >&2; exit 2; fi
+    rm -rf "$tmp"
+  done
+  git config core.hooksPath .githooks && echo "hooks: core.hooksPath=.githooks"
+  exit 0
+fi
+
+# A tool that does not run, or runs at another version, fails the gate; it is never skipped.
+for p in "${pins[@]}"; do
+  read -r t vcmd want _ <<<"$p"
+  pinned "$t" "$vcmd" "$want" || { echo "check: missing tool: $t matching $want (run tests/check setup)" >&2; exit 2; }
+done
+need=(git python3); [ "$mode" = full ] && need+=(node jq)
+for t in "${need[@]}"; do command -v "$t" >/dev/null || { echo "check: missing tool: $t" >&2; exit 2; }; done
+
+bad=0
+say() { printf '%-10s %s\n' "$1:" "$2"; }
+fail() { say "$1" "FAIL $2"; bad=1; }
+
+# fast checks what is staged, not what happens to be in the work tree.
+src=$R
+if [ "$mode" = fast ]; then
+  src=$(mktemp -d); trap 'rm -rf "$src"' EXIT
+  git checkout-index -a --prefix="$src/"
+  out=$(betterleaks git --pre-commit --staged --redact --no-banner -l warn . 2>&1) &&
+    say secrets "ok (staged diff)" || fail secrets "$out"
+else
+  out=$(betterleaks git --redact --no-banner -l warn . 2>&1) &&
+    say secrets "ok (history: $(git rev-list --all --count) commits)" || fail secrets "$out"
+fi
+cd "$src" || exit 2
+
+# Agent files: the Claude plugin and the marketplace manifest. tests/fixtures holds a Movian
+# plugin.json that agnix would read as a broken Claude manifest, so the scope is named, not ".".
+# An empty list fails: a gate that checked nothing must not read as a pass.
+agent=(); for p in plugins .claude-plugin; do [ -e "$p" ] && agent+=("$p"); done
+if [ ${#agent[@]} = 0 ]; then fail agnix "no agent files found (plugins/, .claude-plugin/)"
+else out=$(agnix "${agent[@]}" 2>&1) && say agnix "ok (${agent[*]})" || fail agnix "$out"; fi
+
+shell=()
+while IFS= read -r -d '' f; do
+  [[ $f = *.sh ]] || head -n1 "$f" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b' && shell+=("$f")
+done < <(git -C "$R" ls-files -z -- install.sh bin lib .githooks tests/check 'tests/*.sh')
+if [ ${#shell[@]} = 0 ]; then fail shell "no shell scripts found"
+else out=$(shellcheck -S warning "${shell[@]}" 2>&1) && say shell "ok (${#shell[@]} scripts)" || fail shell "$out"; fi
+
+if [ "$mode" = full ]; then
+  # tests/typefloor_selftest.py is left out: it needs a built Movian core (--dts).
+  for t in tests/locate_selftest.py tests/reachable_selftest.py tests/i18n_extract_selftest.js tests/gate-test.sh; do
+    case $t in *.py) run=(python3 "$t");; *.js) run=(node "$t");; *) run=(bash "$t");; esac
+    [[ $t = *.js && -f $t && ! -e lib/i18n/node_modules/acorn ]] &&
+      { echo "check: missing lib/i18n/node_modules: run (cd lib/i18n && npm ci)" >&2; exit 2; }
+    if [ ! -f "$t" ]; then fail "${t#tests/}" "missing"
+    else out=$("${run[@]}" 2>&1) && say "${t#tests/}" ok || fail "${t#tests/}" "$out"; fi
+  done
+fi
+[ $bad = 0 ] && echo "check $mode: passed" || { echo "check $mode: FAILED"; exit 1; }
