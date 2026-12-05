@@ -2,7 +2,8 @@
 # Local quality gate of this repository. Checks the git repo of the current directory.
 #   tests/check fast    pre-commit: the staged snapshot -- secrets in the staged diff,
 #                       agnix on the Claude plugin, ShellCheck on the shell scripts
-#   tests/check full    pre-push: the same on the work tree, secrets in the whole history,
+#   tests/check full    pre-push: the same on the tracked files as they are in the work tree
+#                       (a push carries nothing untracked), secrets in the whole history,
 #                       then the selftests and this gate's own fixture test (tests/gate-test.sh)
 #   tests/check setup   install the pinned tools into ~/.local/bin (sha256-checked)
 #                       and point git at .githooks/
@@ -28,8 +29,9 @@ if [ "$mode" = setup ]; then
     pinned "$t" "$vcmd" "$want" && { echo "have $t"; continue; }
     tmp=$(mktemp -d)
     if curl -fsSL -o "$tmp/t.tgz" "$url" && echo "$sum  $tmp/t.tgz" | sha256sum -c --quiet - &&
-       tar -xzf "$tmp/t.tgz" -C "$tmp" "$member"; then
-      mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp/$member" "$HOME/.local/bin/$t" && echo "installed $t from $url"
+       tar -xzf "$tmp/t.tgz" -C "$tmp" "$member" &&
+       mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp/$member" "$HOME/.local/bin/$t"; then
+      echo "installed $t from $url"
     else rm -rf "$tmp"; echo "check: $t install failed" >&2; exit 2; fi
     rm -rf "$tmp"
   done
