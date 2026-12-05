@@ -35,9 +35,10 @@ movian_sdk_git() {
   local root="$1"
   shift
   (
+    # shellcheck disable=SC2046 # one variable name per word is the point
     unset $(git rev-parse --local-env-vars 2>/dev/null) 2>/dev/null || true
     # Classification reads git's own words, so they must not be translated.
-    LC_ALL=C LANGUAGE= git -C "$root" "$@"
+    LC_ALL=C LANGUAGE='' git -C "$root" "$@"
   )
 }
 
@@ -202,7 +203,9 @@ movian_sdk_locate() {
     return 1
   fi
 
+  # shellcheck disable=SC2034 # results for the caller that sourced this file
   MOVIAN_SDK_CORE="$root"
+  # shellcheck disable=SC2034
   MOVIAN_SDK_CORE_SOURCE="$source"
   return 0
 }
