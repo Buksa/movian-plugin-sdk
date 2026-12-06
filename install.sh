@@ -70,7 +70,8 @@ install_file() {
       -e "s|^MOVIAN_SDK_ROOT=.*|MOVIAN_SDK_ROOT=\"\${MOVIAN_SDK_ROOT:-$here}\"|" \
       "$src" > "$tmp"
   if [ -e "$dst" ] && ! cmp -s "$tmp" "$dst"; then
-    local bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
+    local bak
+    bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
     cp -p "$dst" "$bak"
     echo "  backed up existing $dst -> $bak"
   fi

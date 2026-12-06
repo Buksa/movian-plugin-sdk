@@ -16,3 +16,15 @@ Delivery targets: Claude Code (plugin marketplace), Codex (`AGENTS.md`
 fragment), OMP (`.lsp.json` / `.omp/lsp.json`).
 
 Status: being charted. See the issue labelled `wayfinder:map`.
+
+## Checks before a commit and a push
+
+```
+tests/check setup   # once: pinned betterleaks, agnix, shellcheck (sha256) + core.hooksPath=.githooks
+tests/check fast    # pre-commit: secrets in the staged diff, agnix, ShellCheck on the staged snapshot
+tests/check full    # pre-push: secrets in the whole history, agnix, ShellCheck, selftests, gate-test
+```
+
+`full` needs `(cd lib/i18n && npm ci)` once. A missing tool or one at another version exits 2;
+the gate never fixes anything. `tests/gate-test.sh` proves each check fails on a bad input.
+`tests/typefloor_selftest.py` is not in the gate: it needs a built Movian core.
