@@ -193,6 +193,55 @@ def case_block_makes_it_reachable(tmp):
        "UNREACHABLE")
 
 
+def case_sourced_bashrc_reaches_exact_mdev_noninteractive(tmp):
+    print("an explicitly sourced .bashrc reaches and runs mdev under bash -c")
+    home, bindir = fixture(tmp)
+    mdev = bindir / "mdev"
+    isolated_path = pathlib.Path(tmp) / "empty-path"
+    isolated_path.mkdir()
+    bashrc = home / ".bashrc"
+
+    def sourced():
+        return subprocess.run(
+            ["/bin/bash", "-c", '. "$HOME/.bashrc"\ncommand -v mdev\nmdev'],
+            env={"HOME": str(home), "PATH": str(isolated_path), "TERM": "dumb"},
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, timeout=30)
+
+    def reaches_exact_mdev(result):
+        return result.returncode == 0 and result.stdout.splitlines() == [str(mdev), "ok"]
+
+    before = sourced()
+    ok("before the managed block, mdev is unavailable",
+       (before.returncode, before.stdout), (127, ""))
+
+    applied = sh(f'movian_sdk_fix_path "$HOME/.bashrc" "{bindir}" apply', home)
+    ok("the managed block applies", applied.returncode, 0)
+    after = sourced()
+    ok("sourcing .bashrc reaches and runs this exact mdev",
+       reaches_exact_mdev(after), True)
+
+    removed = sh(f'movian_sdk_fix_path "$HOME/.bashrc" "{bindir}" remove', home)
+    ok("the managed block removes", removed.returncode, 0)
+    after_remove = sourced()
+    ok("removal restores the original unreachable behavior",
+       (after_remove.returncode, after_remove.stdout), (127, ""))
+
+    sh(f'movian_sdk_fix_path "$HOME/.bashrc" "{bindir}" apply', home)
+    text = bashrc.read_text()
+    begin = text.index(BEGIN)
+    end = text.index(END, begin) + len(END)
+    block = text[begin:end].strip("\n")
+    without_block = text[:begin] + text[end:]
+    below_guard = without_block.rstrip("\n") + "\n\n" + block + "\n"
+    ok("negative control moves the block below the early-return guard",
+       below_guard.index(BEGIN) > below_guard.index(GUARD), True)
+    bashrc.write_text(below_guard)
+    misplaced = sourced()
+    ok("the below-guard negative control fails the reach-and-run contract",
+       reaches_exact_mdev(misplaced), False)
+
+
 def case_idempotent_in_the_file(tmp):
     print("idempotent in the FILE -- and provably not in $PATH")
     home, bindir = fixture(tmp)
@@ -986,6 +1035,7 @@ def main():
     cases = [
         case_reproduces_34,
         case_block_makes_it_reachable,
+        case_sourced_bashrc_reaches_exact_mdev_noninteractive,
         case_idempotent_in_the_file,
         case_bindir_change_leaves_nothing_stale,
         case_removal_is_an_exact_inverse,
