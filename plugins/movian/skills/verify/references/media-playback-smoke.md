@@ -31,6 +31,25 @@ RTMP-family, screenshot, audio, or video smoke tests.
 - `rendered`: video screenshot shows the expected frame, or audio-only props
   prove active playback.
 
+Audio-only `rendered`: `global/media/current/currenttime` grows between two
+reads a few seconds apart. Two other signals mislead:
+- `playstatus = play` alone: the video player (a direct `/api/open` of a
+  stream) reports `play` while `currenttime` stays at 0.
+- The RMS of the PulseAudio monitor: in WSLg the monitor is shared with
+  Windows, so the owner's own sound shows up as signal.
+
+A station opened from its list item goes through the audio player
+(`playTrackFromSource`). Opened directly, the same URL goes through the video
+player. Test the path users take.
+
+When a stream works on one core and fails on another, and the server binds
+something to request headers (a session id tied to the User-Agent, a cookie),
+log the headers before guessing which client fetches what. Serve the playlist
+chain from a local HTTP server that prints each request's path and
+User-Agent, and open it through the plugin. On 2026-12-13 this showed that
+Movian Go fetches HLS variants with its own HTTP client, not FFmpeg's, which
+the guess had missed.
+
 Do not report a protocol as fully proven when only routing or probing
 passed. Leave proof gaps explicit in issue/PR notes.
 

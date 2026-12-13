@@ -84,5 +84,10 @@ from a different skin view look like a failure of the custom page.
 - X11 input (`support/devtools/mdevlib/x11_keypress.py`) is preferable for
   visual cursor proof only when the GLW log shows the intended `Up`, `Down`,
   `Left`, or `Right` event (launch with `--debug-glw`; see `debug-flags.md`).
+- The first action sent right after a page opens is sometimes dropped
+  (M7 and Movian Go, both via X11 and `/api/input/action`). Before
+  `Activate`, check that the intended item is under focus: the screenshot
+  shows its title strip, or the started media URL is the expected one. Repeat
+  the run otherwise. Do not count a different item that played as proof.
 - If X11 reports `Click, Activate` for an arrow, record the environment
   problem and do not count that run as keyboard-navigation evidence.
