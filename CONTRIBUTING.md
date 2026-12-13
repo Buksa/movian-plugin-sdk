@@ -101,11 +101,13 @@ repositories under `TMPDIR`.
 The third asks whether the installed shims are reachable from the shells that
 will actually run them — including the case that used to pass **silently**, an
 install run from a *login* shell on a machine whose `~/.bashrc` lacks the
-directory. It builds Debian-shaped synthetic homes under `TMPDIR`, drives real
-`bash -lc` / `-ic` / `-c`, and it too runs the fix its own warning prints. It
-needs `jq` and `awk` alongside the rest, and it **skips rather than guesses**
-where `/etc/skel/.bashrc` is absent: it asserts against the dotfiles a
-distribution ships, never against invented ones.
+directory. It builds Debian-shaped synthetic homes under `TMPDIR` and drives real
+`bash -lc` / `-ic` / `-c`, and it runs the fix its own warning prints. One case explicitly
+sources the fixture `.bashrc` from a noninteractive `bash -c`; that checks shell startup-file
+semantics, not whether an SSH server sources the file. It needs `jq` and `awk` alongside the
+rest. Behavioral cases always use vendored Debian-shaped dotfiles; if host `/etc/skel` exists,
+one separate case compares the fixture against it, otherwise only that fidelity check is
+reported unverifiable.
 
 The fourth checks `lib/i18n/extract.js` (see `lib/i18n/README.md`): one fixture
 case per rule, and [STT for Movian (formerly SmartTwitchTV)](https://github.com/Buksa/movian-plugin-stt) as it was before its English/Russian
