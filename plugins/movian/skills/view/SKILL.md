@@ -133,7 +133,8 @@ It renders one view with no navbar, sidebar or directory chrome around it, throu
 `page.type = "raw"` page whose `metadata.glwview` points at a copy of your file. Without
 `--shot` it prints the `viewpreview:show:...` route it opened; `--shot --out` also saves a PNG.
 
-**The view must be inside one of the session's `-p` directories** (dev.9). Otherwise it
+**The view and the `--fixture` file must each be inside one of the session's `-p` directories**
+(dev.9; the helper's own directory also counts). Otherwise it
 refuses with exit 1: `mdev: preview input "../other/list.view" is outside this session's
 dev plugin directories; start it with -p DIR`. The helper's own `views/` also work, so
 the core's `support/devtools/viewpreview/views/demo-list.view` previews in a session
