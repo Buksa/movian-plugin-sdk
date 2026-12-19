@@ -162,9 +162,9 @@ It renders one view with no navbar, sidebar or directory chrome around it, throu
 **The view and the `--fixture` file must each be inside one of the session's `-p` directories**
 (the helper's own directory also counts). Otherwise it
 refuses with exit 1: `mdev: preview input "../other/list.view" is outside this session's
-dev plugin directories; start it with -p DIR`. The helper's own `views/` also work, so
-the core's `support/devtools/viewpreview/views/demo-list.view` previews in a session
-with no `-p` at all. Relative view and `--fixture` paths resolve against your cwd.
+dev plugin directories; start it with -p DIR`. The core's demo (`support/devtools/viewpreview/views/demo-list.view`) is **not** inside the embedded helper
+(which carries only its manifest, JS and `views/error.view`), so it needs the session started with
+`-p "$(mdev core)/support/devtools/viewpreview"`; without that, preview refuses it as outside the session. Relative view and `--fixture` paths resolve against your cwd.
 A plugin's own view with a relative `source: "../fixtures/pic.png"` rendered the image
 (dev.9, screenshot inspected).
 `--name preview` is only this skill's convention; any owned session name works.
