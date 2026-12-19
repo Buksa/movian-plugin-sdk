@@ -515,7 +515,7 @@ def main() -> int:
 
         def install(root: Path, extra: dict[str, str] | None = None):
             return subprocess.run(
-                ["bash", str(installer), str(root)],
+                ["bash", str(installer), "--no-devkit", str(root)],
                 capture_output=True, text=True,
                 env={**_fixture_env(),
                      **(extra or {}),

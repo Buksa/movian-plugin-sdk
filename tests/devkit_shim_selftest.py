@@ -232,6 +232,56 @@ def main() -> int:
         ok("dirty source: install succeeds", rc, 0)
         ok("and the build saw the pinned commit's file, not the edit", built.read_text() if built.exists() else None, "clean")
 
+        print("install.sh with no flags downloads the pinned asset, checked by sha256, before installing anything")
+        import hashlib, platform, shutil
+        plat = {"Linux": "linux", "Darwin": "darwin"}.get(platform.system(), "x") + "-" + \
+               {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine(), "x")
+        tree = tmp / "sdk-copy"  # a copy of the SDK whose pin names the fake asset's hash
+        tree.mkdir()
+        for n in ("install.sh", "lib", "bin"):
+            (shutil.copytree if (ROOT / n).is_dir() else shutil.copy)(ROOT / n, tree / n)
+        rel = tmp / "release"
+        fake_devkit(rel / f"mdev-{plat}", VERSION)
+        digest = hashlib.sha256((rel / f"mdev-{plat}").read_bytes()).hexdigest()
+        pin = tree / "lib/devkit.pin"
+        pin.write_text("".join(l if "SHA256_" not in l else f"MOVIAN_DEVKIT_PIN_SHA256_{plat.replace('-', '_')}={digest}\n"
+                               for l in pin.read_text().splitlines(True)))
+
+        def dl(h, base, extra=(), path="/usr/bin:/bin", uname=None):
+            env = {"HOME": str(h), "PATH": path, "TERM": "dumb", "MOVIAN_DEVKIT_BASE_URL": base}
+            r = subprocess.run(["/bin/bash", str(tree / "install.sh"), *extra], env=env,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+            return r.returncode, r.stdout, r.stderr
+        h3 = tmp / "dl-good"; h3.mkdir()
+        rc, out, err = dl(h3, f"file://{rel}")
+        kit = h3 / ".local/lib/movian-sdk/devkit/mdev"
+        ok("good asset: exit 0, installed, marked as a release download", (rc, kit.exists(), Path(f"{kit}.release").exists()), (0, True, True))
+        ok("the installed binary passes devkit_check", subprocess.run(
+            ["/bin/bash", "-c", f'MOVIAN_SDK_LIB={tree}/lib; . "$MOVIAN_SDK_LIB/devkit.sh"; devkit_check {kit}'],
+            capture_output=True).returncode, 0)
+        kit.write_text(kit.read_text() + "# tampered\n")
+        ok("a marked binary whose bytes changed fails devkit_check (sha256)", subprocess.run(
+            ["/bin/bash", "-c", f'MOVIAN_SDK_LIB={tree}/lib; . "$MOVIAN_SDK_LIB/devkit.sh"; devkit_check {kit}'],
+            capture_output=True, text=True).returncode, 1)
+        rc, _ = install(h3, ["--devkit", str(good)])
+        ok("--devkit afterwards drops the marker (version-only check)", (rc, Path(f"{kit}.release").exists()), (0, False))
+        evil = tmp / "evil-release"
+        script(evil / f"mdev-{plat}", f'[ "$1" = --version ] && {{ echo {VERSION}; exit 0; }}\necho EVIL\n')
+        h4 = tmp / "dl-bad"; h4.mkdir()
+        rc, out, err = dl(h4, f"file://{evil}")
+        ok("wrong sha256: exit 1, names the mismatch, HOME still empty", (rc, "sha256" in err, list(h4.iterdir())), (1, True, []))
+        rc, out, err = dl(h4, f"file://{tmp}/no-such-release")
+        ok("offline/missing asset: exit 1, names --devkit and --devkit-src, HOME empty",
+           (rc, "--devkit FILE" in err or "--devkit /abs" in err, "--devkit-src" in err, list(h4.iterdir())), (1, True, True, []))
+        un = tmp / "uname-bin"
+        script(un / "uname", 'case "$1" in -s) echo Plan9;; *) echo mips;; esac\n')
+        rc, out, err = dl(h4, f"file://{rel}", path=f"{un}:/usr/bin:/bin")
+        ok("unsupported platform: exit 1, clear error, HOME empty", (rc, "no DevKit release for Plan9/mips" in err, "--devkit-src" in err, list(h4.iterdir())), (1, True, True, []))
+        rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit"])
+        ok("--no-devkit: exit 0, shims installed, no DevKit", (rc, (h4 / ".local/bin/mdev").exists(), (h4 / ".local/lib/movian-sdk/devkit").exists()), (0, True, False))
+        rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit", "--devkit", str(good)])
+        ok("--no-devkit with --devkit is refused", rc, 1)
+
         print("--devkit pointing at the installed binary is a no-op")
         inst = h / ".local/lib/movian-sdk/devkit/mdev"
         ok("self-reinstall exits 0", install(h, ["--devkit", str(inst)])[0], 0)

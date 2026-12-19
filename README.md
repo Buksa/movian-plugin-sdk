@@ -32,18 +32,23 @@ as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `
 which the DevKit finds only through `MOVIAN_SDK_ROOT`. `mdev doctor` stays the SDK's; with `--config` it
 is the DevKit's.
 
-Install the DevKit (private repo, no release assets yet; a public release with sha256-checked
-download is future work, after parity and 0.2.0):
+Install the DevKit. A plain `./install.sh` downloads the pinned release asset for your OS/arch
+([movian-devkit](https://github.com/Buksa/movian-devkit) releases; Linux/macOS, amd64/arm64; needs curl or wget),
+checks its sha256 against `lib/devkit.pin`, and only then installs anything. A mismatch, no network or an
+unsupported platform exits 1 and installs nothing, naming the alternatives:
 
 ```
+./install.sh                                       # download + sha256-check the pinned release
 ./install.sh --devkit /abs/path/to/mdev            # a binary of the pinned version
 ./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit itself (git archive, not your working tree; needs Go)
+./install.sh --no-devkit                           # locator/types only; the skills will say the DevKit is missing
 ```
 
-A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build) is refused
-before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-97`; tested for an empty
-and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The skills require the DevKit
-(owner decision 2026-12-19); a public release with downloadable assets is a later step.
+A downloaded binary is marked (`devkit/mdev.release`) and `mdev` re-checks its sha256 on every run; a `--devkit` or
+`--devkit-src` binary has another hash and is checked by version only. A rejected DevKit (wrong version, both flags,
+source without the pinned commit, failed build, bad sha256) is refused before anything is installed: exit 1, shims
+and libraries untouched. Giving the already installed binary to `--devkit` is a no-op. The skills require the
+DevKit (owner decision 2026-12-19).
 
 Status: being charted. See the issue labelled `wayfinder:map`.
 
@@ -58,3 +63,7 @@ tests/check full    # pre-push: secrets in the whole history, agnix, ShellCheck,
 `full` needs `(cd lib/i18n && npm ci)` once. A missing tool or one at another version exits 2;
 the gate never fixes anything. `tests/gate-test.sh` proves each check fails on a bad input.
 `tests/typefloor_selftest.py` is not in the gate: it needs a built Movian core.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
