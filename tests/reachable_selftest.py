@@ -897,6 +897,7 @@ def case_doctor_is_the_second_caller(tmp):
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, timeout=180)
     ok("doctor reports the bindir", "bindir:" in r.stdout, True)
+    ok("and the DevKit pin", "devkit:" in r.stdout and "pin " in r.stdout, True)
     ok("and runs the same shared probe", "reachable: login" in r.stdout, True)
 
 

@@ -15,6 +15,10 @@
 #                 this flag nothing outside the SDK's own directories is
 #                 touched, only a warning is printed (movian-plugin-sdk#39).
 #   --unfix-path  remove that block again.
+#   --devkit FILE     install an already built Go DevKit `mdev` (must be the pinned
+#                     version in lib/devkit.pin) as the binary the shim runs.
+#   --devkit-src DIR  build it from a movian-devkit checkout at the pinned commit
+#                     (needs Go; GOTOOLCHAIN=go1.23.12 is used). Not both.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,8 +31,13 @@ config="${MOVIAN_SDK_CONFIG:-$HOME/.config/movian-sdk/config.json}"
 # rejected for not being absolute.
 core=""
 fixmode=""
-for arg in "$@"; do
+devkit=""
+devkit_src=""
+while [ $# -gt 0 ]; do
+  arg="$1"; shift
   case "$arg" in
+    --devkit)     [ $# -gt 0 ] || { echo "error: --devkit needs a file" >&2; exit 1; }; devkit="$1"; shift ;;
+    --devkit-src) [ $# -gt 0 ] || { echo "error: --devkit-src needs a directory" >&2; exit 1; }; devkit_src="$1"; shift ;;
     --fix-path)   fixmode=apply ;;
     --unfix-path) fixmode=remove ;;
     # Print the header comment, and stop at the first line that is not one.
@@ -54,6 +63,38 @@ done
 . "$here/lib/locate.sh"
 . "$here/lib/reachable.sh"
 bindir="$(movian_sdk_normalise_bindir "$bindir")" || exit 1
+
+# The DevKit is checked (flags, pin, source checkout, build) BEFORE anything is installed:
+# a rejected --devkit/--devkit-src changes nothing, not even the shims.
+if [ -n "$devkit" ] && [ -n "$devkit_src" ]; then
+  echo "error: give --devkit or --devkit-src, not both" >&2; exit 1
+fi
+if [ -n "$devkit_src" ]; then
+  [ -d "$devkit_src" ] || { echo "error: '$devkit_src' is not a directory" >&2; exit 1; }
+  command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
+  # shellcheck source=lib/devkit.pin
+  . "$here/lib/devkit.pin"
+  if ! git -C "$devkit_src" cat-file -e "$MOVIAN_DEVKIT_PIN_COMMIT^{commit}" 2>/dev/null; then
+    echo "error: $devkit_src has no commit $MOVIAN_DEVKIT_PIN_COMMIT (the pin)" >&2
+    echo "  fix: git -C $devkit_src fetch, or point --devkit-src at a checkout that has it" >&2
+    exit 1
+  fi
+  # The trap owns exactly this directory, on every exit path.
+  build_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$build_dir"' EXIT
+  # Build the pinned commit itself, never the working tree (local edits would install as "pinned").
+  mkdir "$build_dir/src"
+  git -C "$devkit_src" archive "$MOVIAN_DEVKIT_PIN_COMMIT" | tar -x -C "$build_dir/src" || { echo "error: could not export $MOVIAN_DEVKIT_PIN_COMMIT" >&2; exit 1; }
+  (cd "$build_dir/src" && GOTOOLCHAIN=go1.23.12 go build -o "$build_dir/mdev" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
+  devkit="$build_dir/mdev"
+fi
+if [ -n "$devkit" ]; then
+  [ -f "$devkit" ] && [ -x "$devkit" ] || { echo "error: '$devkit' is not an executable file" >&2; exit 1; }
+  # shellcheck disable=SC2034 # read by the sourced devkit.sh
+  MOVIAN_SDK_LIB="$here/lib"  # devkit.sh reads the pin from here
+  . "$here/lib/devkit.sh"
+  devkit_check "$devkit" || exit 1
+fi
 
 mkdir -p "$bindir" "$libdir" "$(dirname "$config")"
 
@@ -83,10 +124,24 @@ install_file() {
 echo "Installing Movian SDK shims:"
 install_file "$here/lib/locate.sh" "$libdir/locate.sh"
 install_file "$here/lib/reachable.sh" "$libdir/reachable.sh"
+install_file "$here/lib/devkit.sh" "$libdir/devkit.sh"
+install_file "$here/lib/devkit.pin" "$libdir/devkit.pin"
 install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
+
+# Install the DevKit binary validated above. It lives off PATH, in $libdir/devkit/, so the shim
+# stays the only mdev. Staged next to the target and renamed: a failure leaves the old one.
+if [ -n "$devkit" ]; then
+  mkdir -p "$libdir/devkit"
+  if [ "$devkit" -ef "$libdir/devkit/mdev" ]; then
+    echo "  kept $libdir/devkit/mdev (already the installed binary)"
+  else
+    install -m 755 "$devkit" "$libdir/devkit/mdev.new" && mv -f "$libdir/devkit/mdev.new" "$libdir/devkit/mdev"
+    echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
+  fi
+fi
 
 if [ -n "$core" ]; then
   case "$core" in
