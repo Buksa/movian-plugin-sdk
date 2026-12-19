@@ -171,6 +171,13 @@ as the root marker scopes it to plugin repos rather than any git checkout.
 Confirm it took: an OMP session in the repo lists `movian-lsp .view .js` under
 LSP Servers instead of `No LSP servers`.
 
+Claude Code gets `.view` diagnostics from the `movian` plugin's own `.lsp.json`, which runs
+`mdev kit lsp --stdio` (the DevKit server; `.js` is deliberately not mapped, it would take
+every JS project). Claude Code starts `mdev` by name, so `~/.local/bin` must be on the
+`PATH` of the Claude Code process: run `./install.sh --fix-path`. The right commands are
+`mdev kit lsp --stdio` (DevKit) or `movian-lsp --stdio` (Python); plain `mdev lsp` is the
+Python mdev, whose only subcommand is `doctor`, so `mdev lsp --stdio` exits 2 with a usage error.
+
 ## Installing the shims
 
 The shims are executables on `PATH`, so the Claude Code plugin cannot deliver

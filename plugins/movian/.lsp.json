@@ -2,6 +2,6 @@
   "movian": {
     "command": "mdev",
     "args": ["kit", "lsp", "--stdio"],
-    "extensionToLanguage": { ".js": "javascript", ".view": "glw" }
+    "extensionToLanguage": { ".view": "glw" }
   }
 }
