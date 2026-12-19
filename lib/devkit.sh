@@ -33,14 +33,7 @@ devkit_check() {
   fi
 }
 
-# Run the DevKit as a child (caller keeps control) / replace this process with it.
-devkit_run() {
-  local kit
-  kit="$(devkit_path)"
-  [ -x "$kit" ] || { echo "mdev: no DevKit at $kit. fix: ./install.sh --devkit /abs/path/to/mdev  (or --devkit-src DIR)" >&2; return 127; }
-  devkit_check "$kit" || return 1
-  "$kit" "$@"
-}
+# Replace this process with the DevKit.
 devkit_exec() {
   local kit
   kit="$(devkit_path)"
@@ -51,3 +44,6 @@ devkit_exec() {
 
 # True when a DevKit binary is installed (it may still fail devkit_check).
 devkit_present() { [ -x "$(devkit_path)" ]; }
+
+# True when the DevKit is installed AND passes devkit_check; silent, for callers with a Python fallback.
+devkit_usable() { devkit_present && devkit_check "$(devkit_path)" 2>/dev/null; }

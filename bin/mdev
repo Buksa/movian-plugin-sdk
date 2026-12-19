@@ -50,7 +50,7 @@ if [ "${1:-}" = "types" ]; then
   shift
   movian_sdk_locate || exit 1
   # The DevKit's own default --dts is a path baked in at its build, so pass ours.
-  if devkit_present; then
+  if devkit_usable; then
     case " $* " in *" --dts "*|*" -dts "*|*" --dts="*|*" -dts="*) ;; *) set -- --dts "$MOVIAN_SDK_CORE/generated/movian-api.d.ts" "$@" ;; esac
     devkit_exec types "$@"
   fi
@@ -109,7 +109,7 @@ if [ "${1:-}" = "viewdoc" ]; then
     echo "  fix: correct MOVIAN_SDK_ROOT, or re-run install.sh from the checkout." >&2
     exit 2
   fi
-  if devkit_present; then
+  if devkit_usable; then
     devkit_exec viewdoc --metadata "$MOVIAN_SDK_CORE/generated/movian-metadata.json" --refs "$refs" "$@"
   fi
   exec python3 "$MOVIAN_SDK_LIB/viewdoc.py" \

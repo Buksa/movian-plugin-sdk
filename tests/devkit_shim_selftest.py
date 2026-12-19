@@ -93,6 +93,14 @@ def main() -> int:
         ok("explicit --dts wins", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
            "DEVKIT types --dts /x.d.ts")
 
+        print("a stale DevKit does not break types: the SDK path still works")
+        stale = tmp / "stale/mdev"
+        fake_devkit(stale, "0.0.1")
+        work = tmp / "work"
+        work.mkdir()
+        rc, out, err = run(["types", "--copy", "--no-verify"], home, core, stale, cwd=work)
+        ok("types with a stale DevKit succeeds", (rc, (work / "types/movian-api.d.ts").is_file()), (0, True))
+
         print("the pin is enforced, and a missing DevKit says how to install one")
         bad_kit = tmp / "bad/mdev"
         fake_devkit(bad_kit, "0.0.1")
