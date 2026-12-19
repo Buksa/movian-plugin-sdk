@@ -185,6 +185,11 @@ get any checking at all, and the clean `tsc` run before that was **vacuous**.
   template literal instead of rejecting it, so the check goes green and Duktape throws
   `SyntaxError: invalid token` at load. That is the mechanism that hid a real dialect
   error rather than catching it.
+- **`mdev check js` is the offline syntax check that does not have that hole** (DevKit dev.10): it
+  compiles with Duktape itself, so ES6 syntax fails (measured: an arrow function plus template literal
+  gave `es6.js:1: SyntaxError: invalid token`, exit 1; `let` gave `unterminated statement`). It compiles
+  but **never executes**: a missing API or bad `require` still passes. Run it at the plugin root; options go before files.
+  Bare `mdev check js` covers only root `*.js`, the manifest entry, `lib/**` and `vendor/**`; any other JS (say `src/x.js`, `extra/`) is skipped, so pass it explicitly.
 - **Verify by loading, never by compiling.** `mdev run --name dev -p .` — see `movian:run`.
 - Where a build already exists, edit the **source**, never the artifact (HDRezka ships
   both). None of the three build-requiring trees in the corpus loads as checked out.

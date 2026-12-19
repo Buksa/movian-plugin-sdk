@@ -73,7 +73,7 @@ widget(container_y, {
 V="$(mdev core)/support/devtools/viewpreview"
 mdev preview --name preview --fixture "$V/fixtures/directory-nodes.json" \
     --shot --out /tmp/demo-list.png "$V/views/demo-list.view"
-# needs: mdev run --name preview   (dev.9 loads the helper itself; run: PNG with the 12 rows Alpha..Lima)
+# needs: mdev run --name preview -p "$V"   (-p is required: the demo view and fixture are not in the embedded helper; run: PNG with the 12 rows Alpha..Lima)
 ```
 
 Why `$self.model.*` and not `$page.*`/`$args.*`: the `loader` that

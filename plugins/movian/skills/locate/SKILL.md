@@ -143,7 +143,7 @@ Every failure names the offending path and the fix. The common ones:
   and breaks every checkout that shares it, and the breakage surfaces elsewhere
   long after the command that caused it.
 
-- **`mdev lsp doctor` reports `movian-analyze` missing** — that target is not
+- **`mdev lsp doctor` reports `movian-analyze` missing** (or `mdev check views|js` exits 2 naming it) — that target is not
   part of the default build. Add it: `make BUILD=debug -j$(nproc) movian-analyze`.
 
 ## Editor and agent intelligence
@@ -197,7 +197,7 @@ This writes `~/.local/bin/mdev`, `~/.local/bin/movian-lsp`,
 ### The Go DevKit (`mdev run/open/shot/...`)
 
 The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version
-`0.2.0-dev.9`, commit `cc05278`), kept off `PATH` at
+`0.2.0-dev.10`, commit `6e7d0dd`), kept off `PATH` at
 `~/.local/lib/movian-sdk/devkit/mdev`. A plain `./install.sh` downloads that release
 (sha256-checked); to use a local binary or a checkout instead:
 

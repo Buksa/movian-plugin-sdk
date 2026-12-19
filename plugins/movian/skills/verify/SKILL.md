@@ -158,7 +158,7 @@ effort.
 
 | | evidence | proves | does not prove |
 |---|---|---|---|
-| **L0** static | `node --check`, `tsc --noEmit` against `mdev types`, `git diff --check` | the file parses; the modules and members it names exist — *if* `mdev types` reported `typefloor: OK` | that a single line runs |
+| **L0** static | `mdev check js` / `mdev check views`, `node --check`, `tsc --noEmit` against `mdev types`, `git diff --check` | the file parses (`check js` compiles it with Duktape, the engine Movian runs); the modules and members it names exist — *if* `mdev types` reported `typefloor: OK` | that a single line runs |
 | **L1** loads | the plugin appears in the log with no load-time error | manifest and entry point are valid | that any route works |
 | **L2** route | `mdev open --name N URL` exits 0 **and the returned JSON has the expected `url`, `type` and a non-empty `title`** | navigation reached your handler and it returned | that the page holds the right thing |
 | **L3** state | `mdev props --name N PATH` shows the specific values under test | the change's effect on the model | that any of it is visible |
@@ -213,6 +213,12 @@ startup values. Read this failure as a bad instance, never as a bad plugin
 | Playback | the named media sub-level; **L4 for anything with video** | a standalone probe first, when the protocol has one |
 | Crash or hang | no level applies — preserve command, log tail, screenshot, exit status | do not repeat the failing smoke |
 | Unchanged plugin, newer core | **L2** | the `mdev doctor` line for both cores |
+
+`mdev check js` and `mdev check views` (DevKit dev.10) are offline: no session, they use the core's
+`movian-analyze`. `check js` **compiles but never executes** the file — an undefined `require`, a wrong
+route or a call to a missing API still passes (measured: a file of `nonexistent.call(); throw ...` is `OK`).
+`check views` is a parse check only (see `movian:view`). Exit 1 = diagnostic with `file:line`, exit 2 = usage
+or no analyzer; options go before the files. Bare `check js` covers only root `*.js`, the manifest entry, `lib/**` and `vendor/**`, and bare `check views` only `views/`; a clean run says nothing about other files, so pass them explicitly.
 
 L0 is the cheapest real bug filter and costs nothing, so it is listed as *plus*
 rather than optional. Its limits are exact and worth knowing before trusting a
