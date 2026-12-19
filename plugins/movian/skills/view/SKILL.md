@@ -221,8 +221,9 @@ rounds on the pilot page; follow it in order.
    parse errors without touching the instance. Macro note: GLW `#define` bodies
    must be `{ ... }` blocks; expression-shaped macros do not parse.
 4. **Render and screenshot:** `mdev preview --name preview --fixture <json> --shot --out /abs/new.png <view>`
-   (the view must be inside a `-p` dir of the session), then
-   iterate with `mdev reload --name preview` + `mdev shot --name preview --out /abs/next.png`. If the
+   (view and fixture must be inside a `-p` dir of the session), then
+   iterate with `mdev reload --name preview` (view edits only: each `mdev preview` stages the
+   fixture afresh and reload does not, so after a fixture edit rerun `mdev preview`) + `mdev shot --name preview --out /abs/next.png`. If the
    page never opens or the screenshot endpoint times out, the instance is wedged
    — `mdev stop --name preview` and relaunch (see
    `movian:verify` → `references/CONSTRAINTS.md`).
