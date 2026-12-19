@@ -1,0 +1,7 @@
+{
+  "movian": {
+    "command": "mdev",
+    "args": ["kit", "lsp", "--stdio"],
+    "extensionToLanguage": { ".view": "glw" }
+  }
+}

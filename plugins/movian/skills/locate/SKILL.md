@@ -171,6 +171,16 @@ as the root marker scopes it to plugin repos rather than any git checkout.
 Confirm it took: an OMP session in the repo lists `movian-lsp .view .js` under
 LSP Servers instead of `No LSP servers`.
 
+Claude Code gets `.view` diagnostics from the `movian` plugin's own `.lsp.json`, which runs
+`mdev kit lsp --stdio` (the DevKit server; `.js` is deliberately not mapped, it would take
+every JS project). Claude Code starts `mdev` by name, so the shim directory (default
+`~/.local/bin`, or `MOVIAN_SDK_BINDIR`) must be on the `PATH` of the Claude Code process.
+`./install.sh --fix-path` only edits `~/.bashrc`; it cannot change a process that is already
+running, and a GUI or non-Bash launcher need not read that file. (Re)start Claude Code from
+an environment whose `PATH` contains that directory. The right commands are
+`mdev kit lsp --stdio` (DevKit) or `movian-lsp --stdio` (Python); plain `mdev lsp` is the
+Python mdev, whose only subcommand is `doctor`, so `mdev lsp --stdio` exits 2 with a usage error.
+
 ## Installing the shims
 
 The shims are executables on `PATH`, so the Claude Code plugin cannot deliver
@@ -187,9 +197,9 @@ This writes `~/.local/bin/mdev`, `~/.local/bin/movian-lsp`,
 ### The Go DevKit (`mdev run/open/shot/...`)
 
 The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version
-`0.2.0-dev.8`, commit `91755bc`), kept off `PATH` at
-`~/.local/lib/movian-sdk/devkit/mdev`. It is a private repo with no release
-assets yet, so it is installed from a binary or a checkout, never downloaded:
+`0.2.0-dev.9`, commit `cc05278`), kept off `PATH` at
+`~/.local/lib/movian-sdk/devkit/mdev`. A plain `./install.sh` downloads that release
+(sha256-checked); to use a local binary or a checkout instead:
 
 ```
 ./install.sh /abs/path/to/movian/checkout --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go; GOTOOLCHAIN=go1.23.12)

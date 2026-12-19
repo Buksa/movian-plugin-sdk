@@ -98,6 +98,8 @@ than the arithmetic:
 `[COPIED]` also covers descent: trakt's `src/auth.js` from youtube's `api.js`, and
 anilibria's `lib/pagination.js` from HDRezka's loop.
 
+When editing a `.view` file, load `movian:view`.
+
 ## The dialect
 
 **Duktape runs ES5.1 and nothing later.** `[CORE]` No `let`/`const`, no arrow functions,
