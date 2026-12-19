@@ -35,7 +35,7 @@ mdev agent snapshot --name dev --full --output /tmp/movian-agent/snapshot.json
 ```
 
 `--output` must be a **new** file (it is written private, mode 0600). `--full` is
-`--http-surface --stpp`; `--gc`, `--include-paths`, `--log-tail N`, `--node-limit N`
+`--http-surface --stpp`; `--gc` is a mutation and needs `--name`/a witnessed target (`prop-debugging.md`); `--include-paths`, `--log-tail N`, `--node-limit N`
 are the other options (`mdev agent snapshot -h`).
 
 Live prop events (STPP; paths are **dot**-separated, no `global.` prefix, as below):

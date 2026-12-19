@@ -183,13 +183,19 @@ The DevKit does this natively; `--name` picks a session started with
 mdev agent snapshot --name dev --http-surface --stpp \
   --output /tmp/movian-agent/snapshot.json          # --output must be a new file
 
-# lightweight prop/ECMAScript-only snapshot; `diag` takes --base-url or --config/--target, not --name
+# lightweight prop/ECMAScript-only snapshot (read-only: --base-url is accepted)
 mdev diag --base-url "http://127.0.0.1:$port" --output /tmp/movian-diag.json
-mdev diag --base-url "http://127.0.0.1:$port" --gc --output /tmp/movian-diag-after-gc.json
+
+# GC is a state change: it needs a witnessed target, never a raw --base-url
+mdev agent snapshot --name dev --gc --output /tmp/movian-diag-after-gc.json
 ```
 
-(`agent snapshot --name dev --full --output F` and `mdev diag --base-url URL --output F`
-were run on dev.8; `--gc` was not.) `$port` is the `port` in `mdev session --name dev`
+`--gc` (and `agent prop-debug`) are mutations: the DevKit refuses them with a raw
+`--base-url` (`diag --base-url … --gc` exits 2, `state changes require --config and --target
+with a witness`; `protocol_http.go:79-92,259-276`). Use `--name SESSION` (the session
+witness) or `--config FILE --target NAME` with a witness. The named `--gc` form is
+SOURCE-VERIFIED only, not run. (`agent snapshot --name dev --full --output F` and `mdev diag --base-url URL --output F`
+were run on dev.8.) `$port` is the `port` in `mdev session --name dev`
 (`port:0` = unknown). The older Python form
 (`python3 -m mdevlib.movian_agent|movian_diag_snapshot` from the core's
 `support/devtools/`, port from `/tmp/mdev/<name>/state.json`) belongs to `mdev py`
