@@ -86,6 +86,7 @@ Not installed; run from the checkout.
 python3 tests/typefloor_selftest.py --dts "$(mdev core)/generated/movian-api.d.ts"
 python3 tests/locate_selftest.py
 python3 tests/reachable_selftest.py
+python3 tests/devkit_shim_selftest.py
 (cd lib/i18n && npm ci) && node tests/i18n_extract_selftest.js
 ```
 
@@ -108,6 +109,14 @@ semantics, not whether an SSH server sources the file. It needs `jq` and `awk` a
 rest. Behavioral cases always use vendored Debian-shaped dotfiles; if host `/etc/skel` exists,
 one separate case compares the fixture against it, otherwise only that fidelity check is
 reported unverifiable.
+
+`devkit_shim_selftest.py` needs no Movian, Go or DevKit: a fake DevKit script (answers `--version`,
+echoes argv) and a fake core. It checks, for the names it lists (not every
+name, not `viewdoc` or `preview`): which reach the DevKit and which stay on the Python mdev, `--help`
+and unknown names with no DevKit installed, the version pin, the `types` default `--dts`, and
+`install.sh --devkit`/`--devkit-src` (rejections change nothing, a dirty source tree is not built, a failed build leaves no temp dir,
+reinstalling the installed binary works). It does not check argument boundaries or a child's exit code. Bumping the DevKit pin means
+editing `lib/devkit.pin` and rerunning it, then the live loop in the report of that bump.
 
 The fourth checks `lib/i18n/extract.js` (see `lib/i18n/README.md`): one fixture
 case per rule, and [STT for Movian (formerly SmartTwitchTV)](https://github.com/Buksa/movian-plugin-stt) as it was before its English/Russian

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Falsify the mdev shim's routing to the pinned Go DevKit, and install.sh --devkit.
+
+Needs no Movian, no Go and no real DevKit: the DevKit is a shell script that answers
+`--version` and echoes its argv, the core is a directory with a Python-mdev stand-in.
+Each case names the line that would make it fail.
+
+    python3 tests/devkit_shim_selftest.py
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+PIN = dict(l.split("=", 1) for l in (ROOT / "lib/devkit.pin").read_text().splitlines()
+           if l.startswith("MOVIAN_DEVKIT_PIN_"))
+VERSION = PIN["MOVIAN_DEVKIT_PIN_VERSION"]
+bad = 0
+
+
+def ok(label, got, want):
+    global bad
+    good = got == want
+    bad += not good
+    print(f"  {'ok  ' if good else 'FAIL'} {label}" + ("" if good else f": got {got!r}, want {want!r}"))
+
+
+def script(path: Path, body: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+
+
+def fake_devkit(path: Path, version: str):
+    script(path, f'[ "$1" = --version ] && {{ echo {version}; exit 0; }}\necho "DEVKIT $*"\n')
+
+
+def fake_core(root: Path):
+    script(root / "support/devtools/mdev", 'echo "PY $*"\n')
+    script(root / "build.debug/movian", "exit 0\n")
+    (root / "generated").mkdir(parents=True)
+    (root / "generated/movian-api.d.ts").write_text("")
+
+
+def run(args, home: Path, core: Path | None, kit: Path | None, cwd=None):
+    env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "MOVIAN_SDK_LIB": str(ROOT / "lib"),
+           "MOVIAN_SDK_CONFIG": str(home / "none.json"), "TERM": "dumb"}
+    if core:
+        env["MOVIAN_CORE"] = str(core)
+    if kit:
+        env["MOVIAN_DEVKIT"] = str(kit)
+    r = subprocess.run(["/bin/bash", str(ROOT / "bin/mdev"), *args], env=env, cwd=cwd,
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    return r.returncode, r.stdout.strip(), r.stderr
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        home, core, kit = tmp / "home", tmp / "core", tmp / "kit/mdev"
+        home.mkdir()
+        fake_core(core)
+        fake_devkit(kit, VERSION)
+
+        print("names only the DevKit has go to the DevKit, argv untouched")
+        ok("probe", run(["probe", "--config", "c", "--target", "t"], home, core, kit)[:2],
+           (0, "DEVKIT probe --config c --target t"))
+        ok("kit run (explicit)", run(["kit", "run", "--name", "a"], home, core, kit)[:2],
+           (0, "DEVKIT run --name a"))
+        ok("doctor --config is the DevKit's target doctor",
+           run(["doctor", "--config", "c", "--target", "t"], home, core, kit)[:2],
+           (0, "DEVKIT doctor --config c --target t"))
+
+        print("names both tools have stay on the core's Python mdev, so the skills keep working")
+        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "smoke", "lsp"):
+            ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"PY {sub} --name x"))
+        ok("py (explicit)", run(["py", "run", "-p", "."], home, core, kit)[:2], (0, "PY run -p ."))
+        ok("py also works with no DevKit at all", run(["py", "run"], home, core, None)[:2], (0, "PY run"))
+
+        print("help and unknown names still reach Python when no DevKit is installed")
+        for args in (["--help"], ["-h"], ["somenewcmd", "x"]):
+            ok(f"no DevKit: {' '.join(args)}", run(args, home, core, None)[:2], (0, f"PY {' '.join(args)}"))
+        ok("DevKit present: --help still the Python harness help", run(["--help"], home, core, kit)[:2], (0, "PY --help"))
+
+        print("types and viewdoc get the core's artifact unless told otherwise")
+        ok("types default --dts", run(["types", "--copy"], home, core, kit)[1],
+           f"DEVKIT types --dts {core}/generated/movian-api.d.ts --copy")
+        ok("explicit --dts wins", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
+           "DEVKIT types --dts /x.d.ts")
+
+        print("a stale DevKit does not break types: the SDK path still works")
+        stale = tmp / "stale/mdev"
+        fake_devkit(stale, "0.0.1")
+        work = tmp / "work"
+        work.mkdir()
+        rc, out, err = run(["types", "--copy", "--no-verify"], home, core, stale, cwd=work)
+        ok("types with a stale DevKit succeeds", (rc, (work / "types/movian-api.d.ts").is_file()), (0, True))
+
+        print("the pin is enforced, and a missing DevKit says how to install one")
+        bad_kit = tmp / "bad/mdev"
+        fake_devkit(bad_kit, "0.0.1")
+        rc, out, err = run(["probe"], home, core, bad_kit)
+        ok("wrong version is refused before it runs", (rc, out), (1, ""))
+        ok("and the message names both versions and a fix",
+           "'0.0.1'" in err and VERSION in err and "install.sh --devkit" in err, True)
+        rc, out, err = run(["kit", "probe"], home, core, tmp / "absent/mdev")
+        ok("kit with no DevKit: 127 with the install fix", (rc, "install.sh --devkit" in err), (127, True))
+
+        print("install.sh --devkit installs the pinned binary off PATH, and only that")
+        for label, kv, want in (("pinned", VERSION, True), ("other version", "0.0.1", False)):
+            h = tmp / f"inst-{want}"
+            h.mkdir()
+            k = tmp / f"k-{want}/mdev"
+            fake_devkit(k, kv)
+            env = {"HOME": str(h), "PATH": "/usr/bin:/bin", "TERM": "dumb"}
+            r = subprocess.run(["/bin/bash", str(ROOT / "install.sh"), "--devkit", str(k)], env=env,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+            dst = h / ".local/lib/movian-sdk/devkit/mdev"
+            ok(f"{label}: installed={dst.exists()}", dst.exists(), want)
+            ok(f"{label}: exit {'0' if want else 'nonzero'}", r.returncode == 0, want)
+            if want:
+                ok("never on PATH (bindir holds only the shims)",
+                   sorted(p.name for p in (h / ".local/bin").glob("*")), ["mdev", "movian-lsp"])
+
+        print("a rejected DevKit install changes nothing, and cleans up after itself")
+        def install(h, extra, path="/usr/bin:/bin", tmpdir=None):
+            env = {"HOME": str(h), "PATH": path, "TERM": "dumb"}
+            if tmpdir:
+                env["TMPDIR"] = str(tmpdir)
+            r = subprocess.run(["/bin/bash", str(ROOT / "install.sh"), *extra], env=env,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+            return r.returncode, r.stderr
+
+        def snapshot(h):
+            return sorted((str(p.relative_to(h)), p.read_bytes() if p.is_file() else None)
+                          for p in h.rglob("*") if not p.is_symlink() and "bak-" not in p.name)
+
+        good = tmp / "good/mdev"
+        fake_devkit(good, VERSION)
+        empty = tmp / "empty-home"
+        empty.mkdir()
+        rc, _ = install(empty, ["--devkit", str(bad_kit)])
+        ok("wrong version into an empty HOME: exit 1, HOME still empty", (rc, list(empty.iterdir())), (1, []))
+        h = tmp / "had-install"
+        h.mkdir()
+        ok("setup: a normal install", install(h, ["--devkit", str(good)])[0], 0)
+        before = snapshot(h)
+        fake_bin = tmp / "fakebin"
+        script(fake_bin / "git", 'case "$3" in cat-file) exit 0;; archive) exit 0;; esac\n')
+        script(fake_bin / "go", "exit 42\n")
+        src = tmp / "src"
+        src.mkdir()
+        scratch = tmp / "scratch-tmp"
+        scratch.mkdir()
+        for label, extra, path in (
+            ("wrong version", ["--devkit", str(bad_kit)], "/usr/bin:/bin"),
+            ("both flags", ["--devkit", str(good), "--devkit-src", str(src)], "/usr/bin:/bin"),
+            ("source lacks the pin commit", ["--devkit-src", str(src)], "/usr/bin:/bin"),
+            ("build fails", ["--devkit-src", str(src)], f"{fake_bin}:/usr/bin:/bin"),
+        ):
+            rc, err = install(h, extra, path, scratch)
+            ok(f"{label}: exit 1", rc, 1)
+            ok(f"{label}: installation unchanged", snapshot(h) == before, True)
+        ok("failed build leaves no temp directory behind", list(scratch.iterdir()), [])
+
+        print("--devkit-src builds the pinned commit, not a dirty working tree")
+        # fake git: the commit exists; `archive` yields a clean tree. fake go: records the marker it builds from.
+        clean = tmp / "clean-tree"
+        clean.mkdir()
+        (clean / "marker").write_text("clean")
+        (src / "marker").write_text("dirty")
+        built = tmp / "built-from"
+        git2 = tmp / "fakebin2"
+        script(git2 / "git", f'case "$3" in cat-file) exit 0;; archive) tar -c -C {clean} .;; esac\n')
+        script(git2 / "go", f'cat marker > {built}\n[ "$1" = build ] && echo \'echo {VERSION}\' > "$3"; chmod +x "$3"\n')
+        h2 = tmp / "dirty-home"
+        h2.mkdir()
+        rc, err = install(h2, ["--devkit-src", str(src)], f"{git2}:/usr/bin:/bin")
+        ok("dirty source: install succeeds", rc, 0)
+        ok("and the build saw the pinned commit's file, not the edit", built.read_text() if built.exists() else None, "clean")
+
+        print("--devkit pointing at the installed binary is a no-op")
+        inst = h / ".local/lib/movian-sdk/devkit/mdev"
+        ok("self-reinstall exits 0", install(h, ["--devkit", str(inst)])[0], 0)
+        ok("and the binary still runs", subprocess.run([str(inst), "--version"], capture_output=True, text=True).stdout.strip(), VERSION)
+    print("devkit_shim_selftest: " + ("OK" if not bad else f"{bad} FAILED"))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
