@@ -47,7 +47,7 @@ below: without a usable one these commands exit 1 with the install hint (`movian
 The core's old Python mdev stays reachable as `mdev py <cmd>`, but with its own syntax
 (differences are marked "Python only"). Check with `mdev doctor` (the `devkit:` line;
 absent or stale fails it). Evidence tags below are runs of
-`0.2.0-dev.8`/`0.2.0-dev.9` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
+`0.2.0-dev.8`–`0.2.0-dev.10` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
 is a development preview, not a complete replacement for the Python mdev
 (`docs/PYTHON-PORT.md`, table at the top).
 
