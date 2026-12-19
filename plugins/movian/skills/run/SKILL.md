@@ -47,7 +47,7 @@ below: without a usable one these commands exit 1 with the install hint (`movian
 The core's old Python mdev stays reachable as `mdev py <cmd>`, but with its own syntax
 (differences are marked "Python only"). Check with `mdev doctor` (the `devkit:` line;
 absent or stale fails it). Evidence tags below are runs of
-`0.2.0-dev.8` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
+`0.2.0-dev.8`/`0.2.0-dev.9` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
 is a development preview, not a complete replacement for the Python mdev
 (`docs/PYTHON-PORT.md`, table at the top).
 
@@ -72,8 +72,9 @@ mdev stop --name dev
   nothing (run); `mdev open --name dev URL` works. The DevKit uses Go's flag
   parser, which stops at the first positional argument.
 - `-p .` loads the plugin you are in; relative `-p`/`--skin` paths resolve against
-  **your** cwd. `-p` repeats. Add `-p "$(mdev core)/support/devtools/viewpreview"`
-  only if you will use `mdev preview` (see `movian:view`).
+  **your** cwd. `-p` repeats. `run --name` loads the `viewpreview` helper itself, so
+  `mdev preview` needs no extra `-p`, but the view must sit inside a `-p` dir (`movian:view`).
+- Editing a `.view`? Load `movian:view` (preview order, fixtures, focus tracing).
 - `run` prints one JSON receipt: `name`, `profile`, `log`, `port`, `pid`,
   `ready_verified`, `lease_held`. **`ready_verified:true` means the UI took
   navigation** (GLW has a frame, the start page is open): `open` works at once

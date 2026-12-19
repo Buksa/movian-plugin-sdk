@@ -48,6 +48,14 @@ a path into the core checkout is needed, `$(mdev core)` supplies it. Command syn
 is the DevKit's (`movian:run`): every attached command takes `--name SESSION`, and
 flags go **before** the path or URL.
 
+## Where to iterate: order of work
+
+1. **Layout first, in `mdev preview`** on a fixture: one view, no navbar or real data,
+   a second per render, and a broken view exits 1 (below). Put the fixture next to the view.
+2. **Focus, real data and JS in the live plugin**: `mdev run --name dev -p .`, then
+   `open` / `key` / `shot` / `props` (`movian:run`). A fixture cannot show real focus
+   order, key handling, or what the plugin JS actually puts in the props.
+
 ## The DSL reference set
 
 - `references/glw-view-language.md` — the `.view` language: lexical elements, all
@@ -114,27 +122,26 @@ without restarting"; a JS syntax error gave `failed` + exit 1 in the live check)
 ## Isolated single-view preview
 
 ```
-mdev run --name preview -p "$(mdev core)/support/devtools/viewpreview"   # once; the helper plugin
-mdev preview --name preview [--fixture <fixture.json>] [--shot --out /abs/new.png] <file.view>
+mdev run --name preview -p .                       # once; the viewpreview helper is loaded for you
+mdev preview --name preview [--fixture fixture.json] [--shot --out /abs/new.png] views/list.view
 ```
 
-`preview` attaches to a running session; it does not start one, and the session needs
-the `viewpreview` helper plugin (README, "Preview still requires the helper plugin and
-respects its file ACL"). Flags go before the view path. Renders one view with no
-navbar, sidebar or directory chrome around it, through a `page.type = "raw"` page
-whose `metadata.glwview` points straight at your file.
+`preview` attaches to a running named session; it does not start one. `mdev run --name N`
+loads the core's `viewpreview` helper automatically (`--no-preview-helper` turns that off),
+so no `-p .../viewpreview` is needed. Options go **before** the view path (`mdev preview -h`).
+It renders one view with no navbar, sidebar or directory chrome around it, through a
+`page.type = "raw"` page whose `metadata.glwview` points at a copy of your file. Without
+`--shot` it prints the `viewpreview:show:...` route it opened; `--shot --out` also saves a PNG.
 
-**Limit: the DevKit preview only reads views inside the helper's file ACL.** A view
-under your plugin repo was refused in the live check: `viewpreview: ERROR: view file
-not found or unreadable: file:///.../views/demo-list.view; use an existing, readable file
-inside the viewpreview helper's allowed area (Movian's file ACL remains in force)`
-(`runtime_views.go:195`), even with the plugin loaded via `-p .`. The core's own
-`support/devtools/viewpreview/views/demo-list.view` with its
-`fixtures/directory-nodes.json` rendered fine (12 rows, screenshot inspected). The
-Python mdev passed `--bypass-ecmascript-acl` to get around this
-(`mdevlib/cli.py:129`); the DevKit does not. To preview a plugin's own view use
-`mdev py preview <view> [--fixture f] [--shot]` (a separate Python session under
-`/tmp/mdev/preview`; not run here), or iterate through the real route with `run -p .` + `reload`.
+**The view must be inside one of the session's `-p` directories** (dev.9). Otherwise it
+refuses with exit 1: `mdev: preview input "../other/list.view" is outside this session's
+dev plugin directories; start it with -p DIR`. The helper's own `views/` also work, so
+the core's `support/devtools/viewpreview/views/demo-list.view` previews in a session
+with no `-p` at all. Relative view and `--fixture` paths resolve against your cwd.
+A plugin's own view with a relative `source: "../fixtures/pic.png"` rendered the image
+(dev.9, screenshot inspected).
+
+**Movian Go is not supported by `preview` until DevKit dev.10**; use the live plugin there.
 
 **The fixture is JSON, not a view.** It supplies the page model your view binds
 against, so you can iterate on markup without a live data source. Fixtures belong
@@ -174,7 +181,10 @@ in `page.metadata.viewpreviewError` **and** in the log as
 caught in JS, but is logged as `GLW [ERROR]: Error <file>:<line>: <message>`.
 `mdev preview` looks in the fresh log for the helper's `viewpreview: ERROR:` line and for a
 `GLW [ERROR]` line that names your view file, and **exits 1** with `mdev: preview error: <line>`
-on stderr if either appears (`runtime_views.go:192-195`; exit 1 in the ACL refusal above, run).
+on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9: an unclosed `{` gave
+`Unexpected end of file`, an unterminated string gave `Unterminated quote`, a missing
+`--fixture` file gave `mdev: read preview input ...`; each exit 1. That is `preview`
+only: plain `reload` is still not proven for lexer errors (see Known false green).
 
 Worth restating:
 
@@ -185,11 +195,9 @@ Worth restating:
 - Views can be referenced by a plain absolute filesystem path — no scheme prefix
   or symlink needed (`fa_resolve_proto`, `src/fileaccess/fileaccess.c:99-113`: no
   `scheme://` means "assume a plain file").
-- A session that was not started with the preview plugin cannot resolve the preview
-  route. Use a dedicated `--name`, or `mdev stop --name preview` and start it again.
-- Relative view paths resolve against **your cwd** in the DevKit (the error above
-  shows the cwd-absolutised path); the Python mdev's core-relative resolution
-  (`mdevlib/cli.py:452-458`) and the shim's `absolutise` workaround apply to `mdev py` only.
+- `preview` needs a named session started by `mdev run --name N` (that loads the helper).
+  A session started with `--no-preview-helper` cannot resolve the preview route; use a
+  dedicated `--name`, or `mdev stop --name preview` and start it again.
 
 ## Mockup → view
 
@@ -212,7 +220,7 @@ rounds on the pilot page; follow it in order.
    parse errors without touching the instance. Macro note: GLW `#define` bodies
    must be `{ ... }` blocks; expression-shaped macros do not parse.
 4. **Render and screenshot:** `mdev preview --name preview --fixture <json> --shot --out /abs/new.png <view>`
-   (the view must be inside the helper's ACL — see the limit above; otherwise `mdev py preview`), then
+   (the view must be inside a `-p` dir of the session), then
    iterate with `mdev reload --name preview` + `mdev shot --name preview --out /abs/next.png`. If the
    page never opens or the screenshot endpoint times out, the instance is wedged
    — `mdev stop --name preview` and relaunch (see
@@ -277,7 +285,7 @@ mdev run --name skin-test --skin /tmp/skin-experiment
 mdev watch --name skin-test --dir /tmp/skin-experiment --shot --out /tmp/skin-watch.png
 ```
 
-`--dir` defaults to `.` and resolves against your cwd in the DevKit (`mdev watch -h`); an absolute path is safest. (`--skin` was not run on dev.8; it is in `mdev run -h`.)
+`--dir` defaults to `.` and resolves against your cwd in the DevKit (`mdev watch -h`); an absolute path is safest. (`--skin` has not been run here; it is in `mdev run -h`.)
 
 ## Views from another fork may use builtins this core lacks
 

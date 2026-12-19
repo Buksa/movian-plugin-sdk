@@ -187,9 +187,9 @@ This writes `~/.local/bin/mdev`, `~/.local/bin/movian-lsp`,
 ### The Go DevKit (`mdev run/open/shot/...`)
 
 The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version
-`0.2.0-dev.8`, commit `91755bc`), kept off `PATH` at
-`~/.local/lib/movian-sdk/devkit/mdev`. It is a private repo with no release
-assets yet, so it is installed from a binary or a checkout, never downloaded:
+`0.2.0-dev.9`, commit `cc05278`), kept off `PATH` at
+`~/.local/lib/movian-sdk/devkit/mdev`. A plain `./install.sh` downloads that release
+(sha256-checked); to use a local binary or a checkout instead:
 
 ```
 ./install.sh /abs/path/to/movian/checkout --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go; GOTOOLCHAIN=go1.23.12)
