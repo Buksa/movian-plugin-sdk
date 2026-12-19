@@ -5,7 +5,8 @@
 #   skills keep working until the DevKit resolves a session by --name;
 #   `py ARGS` -> Python explicitly; `kit ARGS` -> DevKit explicitly;
 #   `doctor`, `core`, `types`, `viewdoc` -> answered here; every other name
-#   (probe prop key session agent diag stpp metadata x11 legacy ...) -> DevKit.
+#   (probe prop session agent diag stpp metadata x11 legacy ...) -> DevKit when one is
+#   installed, else Python as before. -h/--help always reach Python (the skills' harness help).
 # Contract: movian-plugin-sdk#3. Stood up by movian-plugin-sdk#12.
 set -euo pipefail
 
@@ -235,7 +236,8 @@ case "${1:-}" in
   kit) shift; devkit_exec "$@" ;;
   py) shift ;;
   run|stop|open|key|shot|log|props|reload|watch|preview|smoke|lsp) ;;
-  *) devkit_exec "$@" ;;
+  -h|--help) ;;
+  *) if devkit_present; then devkit_exec "$@"; fi ;;
 esac
 
 movian_sdk_locate || exit 1
