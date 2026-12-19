@@ -15,6 +15,28 @@ The layer splits in two:
 Delivery targets: Claude Code (plugin marketplace), Codex (`AGENTS.md`
 fragment), OMP (`.lsp.json` / `.omp/lsp.json`).
 
+## mdev and the Go DevKit
+
+`mdev` on PATH is a thin shim. Commands only the Go [DevKit](https://github.com/Buksa/movian-devkit)
+has (`probe`, `prop`, `session`, `agent`, `diag`, `stpp`, `metadata`, `x11`, `legacy`, ...) run the
+**pinned** DevKit binary (`lib/devkit.pin`), kept off PATH in `~/.local/lib/movian-sdk/devkit/mdev`.
+Names both tools have (`run stop open key shot log props reload watch preview smoke lsp`) still
+run the core's Python mdev, because the skills teach its `--name` syntax; the DevKit needs
+`--binary` and `--config/--target` instead. Reach either explicitly: `mdev py ...` (Python, frozen),
+`mdev kit ...` (DevKit). `types` and `viewdoc` use the DevKit when installed and fill in the
+core's artifacts. `mdev doctor` stays the SDK's; with `--config` it is the DevKit's.
+
+Install the DevKit (private repo, no release assets yet; a public release with sha256-checked
+download is future work, after parity and 0.2.0):
+
+```
+./install.sh --devkit /abs/path/to/mdev            # a binary of the pinned version
+./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go)
+```
+
+A binary of another version is refused and nothing is installed. The DevKit is optional until
+the skills move to it.
+
 Status: being charted. See the issue labelled `wayfinder:map`.
 
 ## Checks before a commit and a push
