@@ -8,8 +8,9 @@
 > is deliberately left standing rather than rewritten, so it stays visible.
 > Corrections found after this was written are marked **inline**, on the rules they
 > affect: a cache hit also arrives as **HTTP 304** (§6 rule 3), bypassing a poisoned
-> entry needs `cacheTime` **deleted** rather than `caching: false` (§6 rule 7), and
-> `noFail` **does** cover 401 on a current core (§3.9). The success check should accept
+> entry needs `cacheTime` **deleted** rather than `caching: false` (§6 rule 7),
+> `noFail` **does** cover 401 on a current core (§3.9), and a sync request suspends the
+> context rather than blocking it (§6 rule 1). The success check should accept
 > the whole **2xx range**, not `200` alone.
 
 > **anilibria moved after this was written.** Its `lib/api.js` was 282 lines on
@@ -540,6 +541,10 @@ Each rule has a plugin and a line behind it.
    The signature is `function(err, res)` (`movian/http.js:97`). Sync requests block the
    Duktape context; m7-jellyfin (`src/api.js:65`) and soap4.me (`src/index.js:85`) block
    on every page load. Model: `api/requestPipeline.js:101-113`.
+   > **Superseded — the reason is wrong.** A sync request does not block the context:
+   > `es_io.c:425-430` calls `es_context_suspend`, which unlocks `ec_mutex`
+   > (`ecmascript.c:692-696`), so other handlers of the plugin run while it waits. See
+   > HTTP rule 1 in the skill.
 2. **Set `noFail: true`.** Without it, an API's own error body is unreachable. Five of
    nine converged on this unprompted (§4).
 3. **Then check `statuscode`, exempting `0`.** `noFail` moves the error gate into your

@@ -513,7 +513,7 @@ icon+title rows through the `default` fallback. The three plugins with rich deta
 - If both are set, `asyncPaginator` wins and `paginator` is dead code.
 
 **Use `asyncPaginator`.** `[6/9]` and the reason is structural: it composes with
-callback HTTP, while `paginator` blocks the Duktape context and is viable only where
+callback HTTP, while `paginator` must return its answer, so it is viable only where
 requests are synchronous. Its one correct user is qobuz; its other user, tmdb, got it
 wrong — `tmdb.js:263-300` drains the entire result set in a `while(true)` on first call,
 and a second copy of the same function has the assignment commented out.
@@ -612,8 +612,11 @@ with `res.toString()`** — `movian/http.js`'s `HttpResponse` also offers `bytes
 `headers_lc`, `contenttype` and `convertFromEncoding(charset)` for sources that are not
 UTF-8.
 
-**1. Use the async form. Reserve synchronous requests for start-up.** A sync request
-blocks the Duktape context; m7-jellyfin and soap4.me block on every page load.
+**1. A synchronous request blocks its caller, not the plugin.** `[CORE]` `es_io.c:425-430`
+suspends the context around the request, and `es_context_suspend` unlocks `ec_mutex`
+(`ecmascript.c:692-696`). Other route handlers, paginators and timers of the same plugin
+run while it waits, so shared state (a session, a token, a cache) can change across any
+sync request: read it again after the request returns before you write it back.
 
 **2. Set `noFail: true`.** `[5/9]` `[CORE]` `es_io.c:309` → `FA_CONTENT_ON_ERROR`.
 Without it an API's own error body is unreachable, and the message you show the user
