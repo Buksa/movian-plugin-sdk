@@ -130,7 +130,7 @@ mdev preview --name preview [--fixture fixture.json] [--shot --out /abs/new.png]
 loads the core's `viewpreview` helper automatically (`--no-preview-helper` turns that off),
 so no `-p .../viewpreview` is needed. Options go **before** the view path (`mdev preview -h`).
 It renders one view with no navbar, sidebar or directory chrome around it, through a
-`page.type = "raw"` page whose `metadata.glwview` points at a copy of your file. Without
+`page.type = "raw"` page whose `metadata.glwview` points at a staged `#include` wrapper that references your original view. Without
 `--shot` it prints the `viewpreview:show:...` route it opened; `--shot --out` also saves a PNG.
 
 **The view and the `--fixture` file must each be inside one of the session's `-p` directories**
