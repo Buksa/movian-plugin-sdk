@@ -22,9 +22,12 @@ has (`probe`, `prop`, `session`, `agent`, `diag`, `stpp`, `metadata`, `x11`, `le
 **pinned** DevKit binary (`lib/devkit.pin`), kept off PATH in `~/.local/lib/movian-sdk/devkit/mdev`.
 Names both tools have (`run stop open key shot log props reload watch preview smoke lsp`) still
 run the core's Python mdev, because the skills teach its `--name` syntax; the DevKit needs
-`--binary` and `--config/--target` instead. Reach either explicitly: `mdev py ...` (Python, frozen),
+`--binary` and `--config/--target` instead (DevKit `34ad205`: `cmd/mdev/runtime_session_unix.go:152`,
+`cmd/mdev/runtime_attach.go:73-76`; the dev.2/dev.3 live reports show it on M7). Without an installed
+DevKit every name, `--help` included, still goes to Python (`bin/mdev:235-240`, case "help and unknown
+names still reach Python" in `tests/devkit_shim_selftest.py`). Reach either explicitly: `mdev py ...` (Python, frozen),
 `mdev kit ...` (DevKit). `types` and `viewdoc` use the DevKit when installed and fill in the
-core's artifacts. `mdev doctor` stays the SDK's; with `--config` it is the DevKit's.
+core's artifacts (`bin/mdev:53-55`, `:112-113`; the fake-DevKit test checks `types` only, not a run against a real core). `mdev doctor` stays the SDK's; with `--config` it is the DevKit's.
 
 Install the DevKit (private repo, no release assets yet; a public release with sha256-checked
 download is future work, after parity and 0.2.0):
@@ -34,7 +37,9 @@ download is future work, after parity and 0.2.0):
 ./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go)
 ```
 
-A binary of another version is refused and nothing is installed. The DevKit is optional until
+A rejected DevKit (wrong version, both flags, source not at the pinned commit, failed build) is refused
+before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-95`; tested for an empty
+and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:136`). The DevKit is optional until
 the skills move to it.
 
 Status: being charted. See the issue labelled `wayfinder:map`.

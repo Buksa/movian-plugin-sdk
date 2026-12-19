@@ -111,8 +111,11 @@ one separate case compares the fixture against it, otherwise only that fidelity 
 reported unverifiable.
 
 `devkit_shim_selftest.py` needs no Movian, Go or DevKit: a fake DevKit script (answers `--version`,
-echoes argv) and a fake core. It pins which commands reach the DevKit and which stay on the Python
-mdev, the version pin, the `types` default, and `install.sh --devkit`. Bumping the DevKit pin means
+echoes argv) and a fake core. It checks, for the names it lists (not every
+name, not `viewdoc` or `preview`): which reach the DevKit and which stay on the Python mdev, `--help`
+and unknown names with no DevKit installed, the version pin, the `types` default `--dts`, and
+`install.sh --devkit`/`--devkit-src` (rejections change nothing, a failed build leaves no temp dir,
+reinstalling the installed binary works). It does not check argument boundaries or a child's exit code. Bumping the DevKit pin means
 editing `lib/devkit.pin` and rerunning it, then the live loop in the report of that bump.
 
 The fourth checks `lib/i18n/extract.js` (see `lib/i18n/README.md`): one fixture
