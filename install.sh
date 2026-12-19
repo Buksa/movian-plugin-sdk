@@ -15,6 +15,10 @@
 #                 this flag nothing outside the SDK's own directories is
 #                 touched, only a warning is printed (movian-plugin-sdk#39).
 #   --unfix-path  remove that block again.
+#   --devkit FILE     install an already built Go DevKit `mdev` (must be the pinned
+#                     version in lib/devkit.pin) as the binary the shim runs.
+#   --devkit-src DIR  build it from a movian-devkit checkout at the pinned commit
+#                     (needs Go; GOTOOLCHAIN=go1.23.12 is used). Not both.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,8 +31,13 @@ config="${MOVIAN_SDK_CONFIG:-$HOME/.config/movian-sdk/config.json}"
 # rejected for not being absolute.
 core=""
 fixmode=""
-for arg in "$@"; do
+devkit=""
+devkit_src=""
+while [ $# -gt 0 ]; do
+  arg="$1"; shift
   case "$arg" in
+    --devkit)     [ $# -gt 0 ] || { echo "error: --devkit needs a file" >&2; exit 1; }; devkit="$1"; shift ;;
+    --devkit-src) [ $# -gt 0 ] || { echo "error: --devkit-src needs a directory" >&2; exit 1; }; devkit_src="$1"; shift ;;
     --fix-path)   fixmode=apply ;;
     --unfix-path) fixmode=remove ;;
     # Print the header comment, and stop at the first line that is not one.
@@ -83,10 +92,44 @@ install_file() {
 echo "Installing Movian SDK shims:"
 install_file "$here/lib/locate.sh" "$libdir/locate.sh"
 install_file "$here/lib/reachable.sh" "$libdir/reachable.sh"
+install_file "$here/lib/devkit.sh" "$libdir/devkit.sh"
+install_file "$here/lib/devkit.pin" "$libdir/devkit.pin"
 install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
+
+# The DevKit binary lives off PATH, in $libdir/devkit/, so the shim stays the only mdev.
+# Nothing is installed unless it is the pinned version (and sha256, when the pin has one).
+if [ -n "$devkit" ] && [ -n "$devkit_src" ]; then
+  echo "error: give --devkit or --devkit-src, not both" >&2; exit 1
+fi
+if [ -n "$devkit_src" ]; then
+  [ -d "$devkit_src" ] || { echo "error: '$devkit_src' is not a directory" >&2; exit 1; }
+  command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
+  # shellcheck source=lib/devkit.pin
+  . "$here/lib/devkit.pin"
+  have="$(git -C "$devkit_src" rev-parse HEAD 2>/dev/null || true)"
+  if [ "$have" != "$MOVIAN_DEVKIT_PIN_COMMIT" ]; then
+    echo "error: $devkit_src is at '${have:-no git HEAD}', the pin is $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+    echo "  fix: git -C $devkit_src checkout $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+    exit 1
+  fi
+  built="$(mktemp -d)/mdev"
+  (cd "$devkit_src" && GOTOOLCHAIN=go1.23.12 go build -o "$built" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
+  devkit="$built"
+fi
+if [ -n "$devkit" ]; then
+  [ -f "$devkit" ] && [ -x "$devkit" ] || { echo "error: '$devkit' is not an executable file" >&2; exit 1; }
+  # shellcheck disable=SC2034 # read by the sourced devkit.sh
+  MOVIAN_SDK_LIB="$here/lib"  # devkit.sh reads the pin from here
+  . "$here/lib/devkit.sh"
+  devkit_check "$devkit" || exit 1
+  mkdir -p "$libdir/devkit"
+  install -m 755 "$devkit" "$libdir/devkit/mdev"
+  echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
+  [ -z "$devkit_src" ] || rm -rf "$(dirname "$devkit")"
+fi
 
 if [ -n "$core" ]; then
   case "$core" in
