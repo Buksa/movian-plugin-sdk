@@ -240,8 +240,20 @@ case "${1:-}" in
     if devkit_usable; then devkit_exec "$@"; fi
     devkit_require "$@" ;;
   lsp) ;;
-  -h|--help) ;;
-  *) if devkit_present; then devkit_exec "$@"; fi ;;
+  ""|-h|--help)
+    # The skills teach the DevKit's syntax, so show its help; the Python help stays one line away.
+    if devkit_usable; then
+      rc=0; (devkit_exec "${@:---help}") || rc=$?
+      echo "old harness: mdev py --help"
+      exit "$rc"
+    fi
+    movian_sdk_locate || exit 1
+    rc=0; "$MOVIAN_SDK_CORE/support/devtools/mdev" --help || rc=$?
+    echo "NOTE: the skills need the pinned DevKit (not usable here): ./install.sh --devkit FILE  or  --devkit-src DIR; this is the old Python harness help (mdev py ...)" >&2
+    exit "$rc" ;;
+  *) # session probe agent stpp diag ...: DevKit-only too; stale -> devkit_exec prints the mismatch
+    if devkit_present; then devkit_exec "$@"; fi
+    devkit_require "$@" ;;
 esac
 
 movian_sdk_locate || exit 1

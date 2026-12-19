@@ -65,7 +65,7 @@ Run them from anywhere — a plugin repo, a subdirectory, any cwd:
 
 ```
 mdev doctor          # what core resolved, how, and whether it is usable
-mdev --help          # the core's Python harness help (the DevKit's: `mdev kit --help`)
+mdev --help          # the DevKit's help (the old Python harness: `mdev py --help`)
 movian-lsp --stdio   # LSP over plugin .js and .view
 ```
 

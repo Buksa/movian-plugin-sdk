@@ -95,10 +95,19 @@ def main() -> int:
         for label, k in (("absent", None), ("stale", stale0)):
             rc, out, err = run(["doctor"], home, core, k)
             ok(f"doctor, DevKit {label}: rc 1 and says so", (rc, "devkit:" in out and ("NOT INSTALLED" in out or "0.0.1" in out)), (1, True))
-        print("help and unknown names still reach Python when no DevKit is installed")
-        for args in (["--help"], ["-h"], ["somenewcmd", "x"]):
-            ok(f"no DevKit: {' '.join(args)}", run(args, home, core, None)[:2], (0, f"PY {' '.join(args)}"))
-        ok("DevKit present: --help still the Python harness help", run(["--help"], home, core, kit)[:2], (0, "PY --help"))
+        print("every other name is DevKit-only too: no DevKit -> exit 1 + install hint; stale -> mismatch")
+        for sub in ("session", "probe", "agent", "stpp", "diag", "somenewcmd"):
+            rc, out, err = run([sub, "--name", "x"], home, core, None)
+            ok(f"{sub}: no DevKit", (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
+        rc, out, err = run(["session", "--name", "x"], home, core, stale0)
+        ok("session: stale DevKit refused", (rc, out, "'0.0.1'" in err), (1, "", True))
+        ok("session: pinned DevKit", run(["session", "--name", "x"], home, core, kit)[:2], (0, "DEVKIT session --name x"))
+        print("help: the DevKit's when usable (+ pointer to the old one); Python's + a requirement note otherwise")
+        for args in ([], ["--help"], ["-h"]):
+            rc, out, err = run(args, home, core, kit)
+            ok(f"DevKit: mdev {' '.join(args)}", (rc, out.splitlines()[-2:]), (0, [f"DEVKIT {' '.join(args) or '--help'}", "old harness: mdev py --help"]))
+            rc, out, err = run(args, home, core, None)
+            ok(f"no DevKit: mdev {' '.join(args)}", (rc, out, "install.sh --devkit" in err), (0, "PY --help", True))
 
         print("types goes to the DevKit unchanged (it resolves the core itself); viewdoc adds only --refs")
         ok("types argv untouched", run(["types", "--copy"], home, core, kit)[1], "DEVKIT types --copy")
