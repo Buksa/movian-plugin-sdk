@@ -76,9 +76,16 @@ def main() -> int:
            run(["doctor", "--config", "c", "--target", "t"], home, core, kit)[:2],
            (0, "DEVKIT doctor --config c --target t"))
 
-        print("names both tools have stay on the core's Python mdev, so the skills keep working")
-        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "smoke", "lsp"):
-            ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"PY {sub} --name x"))
+        print("the skills' names go to the pinned DevKit, argv untouched (--name selects the session)")
+        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke"):
+            ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"DEVKIT {sub} --name x"))
+        print("lsp stays on the core's Python; with no DevKit (or a stale one) every skill name falls back to Python")
+        ok("lsp", run(["lsp", "doctor"], home, core, kit)[:2], (0, "PY lsp doctor"))
+        stale0 = tmp / "stale0/mdev"
+        fake_devkit(stale0, "0.0.1")
+        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "smoke"):
+            ok(f"{sub}: no DevKit", run([sub, "--name", "x"], home, core, None)[:2], (0, f"PY {sub} --name x"))
+        ok("run: stale DevKit", run(["run", "--name", "x"], home, core, stale0)[:2], (0, "PY run --name x"))
         ok("py (explicit)", run(["py", "run", "-p", "."], home, core, kit)[:2], (0, "PY run -p ."))
         ok("py also works with no DevKit at all", run(["py", "run"], home, core, None)[:2], (0, "PY run"))
 
@@ -87,10 +94,9 @@ def main() -> int:
             ok(f"no DevKit: {' '.join(args)}", run(args, home, core, None)[:2], (0, f"PY {' '.join(args)}"))
         ok("DevKit present: --help still the Python harness help", run(["--help"], home, core, kit)[:2], (0, "PY --help"))
 
-        print("types and viewdoc get the core's artifact unless told otherwise")
-        ok("types default --dts", run(["types", "--copy"], home, core, kit)[1],
-           f"DEVKIT types --dts {core}/generated/movian-api.d.ts --copy")
-        ok("explicit --dts wins", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
+        print("types goes to the DevKit unchanged (it resolves the core itself); viewdoc adds only --refs")
+        ok("types argv untouched", run(["types", "--copy"], home, core, kit)[1], "DEVKIT types --copy")
+        ok("explicit --dts passes through", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
            "DEVKIT types --dts /x.d.ts")
 
         print("a stale DevKit does not break types: the SDK path still works")

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # mdev shim — the one mdev on PATH. Routing (movian-plugin-sdk step 3):
-#   skills' subcommands that the core's Python mdev and the Go DevKit BOTH have
-#   (run stop open key shot log props reload watch preview smoke lsp) -> Python, so the
-#   skills keep working until the DevKit resolves a session by --name;
-#   `py ARGS` -> Python explicitly; `kit ARGS` -> DevKit explicitly;
+#   the skills' subcommands (run stop open key shot log props reload watch preview smoke)
+#   -> the pinned Go DevKit when one is installed and matches the pin (it resolves a
+#   session by --name since 0.2.0-dev.5), else the core's Python mdev as before;
+#   `lsp` -> always Python; `py ARGS` -> Python explicitly; `kit ARGS` -> DevKit explicitly;
 #   `doctor`, `core`, `types`, `viewdoc` -> answered here; every other name
 #   (probe prop session agent diag stpp metadata x11 legacy ...) -> DevKit when one is
 #   installed, else Python as before. -h/--help always reach Python (the skills' harness help).
@@ -49,11 +49,9 @@ fi
 if [ "${1:-}" = "types" ]; then
   shift
   movian_sdk_locate || exit 1
-  # The DevKit's own default --dts is a path baked in at its build, so pass ours.
-  if devkit_usable; then
-    case " $* " in *" --dts "*|*" -dts "*|*" --dts="*|*" -dts="*) ;; *) set -- --dts "$MOVIAN_SDK_CORE/generated/movian-api.d.ts" "$@" ;; esac
-    devkit_exec types "$@"
-  fi
+  # Since dev.5 the DevKit resolves --dts from the core itself (MOVIAN_CORE, then the SDK
+  # config: the same two sources as movian_sdk_locate; cmd/mdev/core.go), so pass nothing.
+  if devkit_usable; then devkit_exec types "$@"; fi
   src="$MOVIAN_SDK_CORE/generated/movian-api.d.ts"
   out="types/movian-api.d.ts"
   mode="link"
@@ -110,7 +108,9 @@ if [ "${1:-}" = "viewdoc" ]; then
     exit 2
   fi
   if devkit_usable; then
-    devkit_exec viewdoc --metadata "$MOVIAN_SDK_CORE/generated/movian-metadata.json" --refs "$refs" "$@"
+    # --metadata resolves in the DevKit; --refs is SDK knowledge the DevKit only gets from
+    # MOVIAN_SDK_ROOT in its environment, so keep passing it.
+    devkit_exec viewdoc --refs "$refs" "$@"
   fi
   exec python3 "$MOVIAN_SDK_LIB/viewdoc.py" \
     --metadata "$MOVIAN_SDK_CORE/generated/movian-metadata.json" \
@@ -235,7 +235,11 @@ fi
 case "${1:-}" in
   kit) shift; devkit_exec "$@" ;;
   py) shift ;;
-  run|stop|open|key|shot|log|props|reload|watch|preview|smoke|lsp) ;;
+  run|stop|open|key|shot|log|props|reload|watch|preview|smoke)
+    # The DevKit when it is installed and pinned; otherwise the Python route below, so a
+    # user without a DevKit keeps a working mdev.
+    if devkit_usable; then devkit_exec "$@"; fi ;;
+  lsp) ;;
   -h|--help) ;;
   *) if devkit_present; then devkit_exec "$@"; fi ;;
 esac
