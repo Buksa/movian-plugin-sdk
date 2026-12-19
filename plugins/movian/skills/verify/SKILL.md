@@ -66,6 +66,8 @@ is `"0"` **or absent** — some routes never create a `loading` prop at all (any
 `page:*` URL is one; the real settings page is `settings:`) — **and** the title
 prop has a real value.
 
+The DevKit's `open` does **not** require the title: it returns success with `"title":""` when the URL matches, the type is not `openerror` and `loading` is `0` or void (`runtime_attach.go:183-207`). Exit 0 is therefore not page-ready by this definition — read `title` (and `type`, `url`) in its JSON yourself.
+
 Do not stop at `loading=0`: a redirect or protocol root can leave `loading=0`
 while `currentpage.url` still points at the *previous* page. Require the expected
 title and type, and for redirects also the expected `currentpage.url`.
@@ -158,7 +160,7 @@ effort.
 |---|---|---|---|
 | **L0** static | `node --check`, `tsc --noEmit` against `mdev types`, `git diff --check` | the file parses; the modules and members it names exist — *if* `mdev types` reported `typefloor: OK` | that a single line runs |
 | **L1** loads | the plugin appears in the log with no load-time error | manifest and entry point are valid | that any route works |
-| **L2** route | `mdev open --name N URL` reaches page-ready | navigation reached your handler and it returned | that the page holds the right thing |
+| **L2** route | `mdev open --name N URL` exits 0 **and the returned JSON has the expected `url`, `type` and a non-empty `title`** | navigation reached your handler and it returned | that the page holds the right thing |
 | **L3** state | `mdev props --name N PATH` shows the specific values under test | the change's effect on the model | that any of it is visible |
 | **L4** visual | `mdev shot --name N --out PATH`, inspected | what the user actually sees | why it looks that way |
 

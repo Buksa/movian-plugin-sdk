@@ -130,7 +130,7 @@ Output is one JSON value on stdout; errors go to stderr; exit 2 is usage.
   stable file and **exits 3 with `"unchanged":true`** when the bytes are
   identical (`runtime_attach.go:229-233`). The JSON carries `sha256`; there is no
   `last_shot_hash` state (Python only).
-- `open`: `{"title","type","url"}` once the page is ready; **exit 1 if the page did
+- `open`: `{"title","type","url"}` once URL, type and `loading` match — **the title may be empty and still exit 0** (`runtime_attach.go:183-207`), so check the JSON against what you expect; **exit 1 if the page did
   not settle or the destination is already the current URL** (`cannot verify a new
   transition`, `runtime_attach.go:174`) — to redo the same page use `reload`, or
   open something else first. `--timeout` is a Go duration (`20s`), max 30 s. A
