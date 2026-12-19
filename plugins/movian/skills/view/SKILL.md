@@ -50,6 +50,7 @@ flags go **before** the path or URL.
 
 ## Where to iterate: order of work
 
+0. **Static check first, offline:** `mdev check views` (below) — no session, a fraction of a second.
 1. **Layout first, in `mdev preview`** on a fixture: one view, no navbar or real data,
    a second per render, and a broken view exits 1 (below). Put the fixture next to the view.
 2. **Focus, real data and JS in the live plugin**: `mdev run --name dev -p .`, then
@@ -78,6 +79,26 @@ an attribute or expression function present in the core but undocumented here
 (`gone-from-source`). The core side comes from `generated/movian-metadata.json`,
 so run the core's `support/devtools/metadata/gen.py --check` first before
 reading `gone-from-source` as a doc bug — a stale artifact looks the same.
+
+## Fast static check: `mdev check views`
+
+```
+mdev check views                       # every .view under the plugin root (skips node_modules/, test/)
+mdev check views views/list.view       # or named files; options (--json, --core, --skin) go BEFORE files
+```
+
+Run it at the plugin root before every `preview` or `run`; it needs no Movian process, only the
+core's `build.debug/movian-analyze` (found through the same core lookup as `mdev lsp`; override with
+`--core DIR` or `--analyzer FILE`). Exit 0 = every file `OK`; exit 1 = a diagnostic as
+`file:line: message` (an error inside an `#include`d view is reported against that file); exit 2 =
+usage or no analyzer (`make BUILD=debug movian-analyze` in the core). `--json` gives one JSON record per file.
+
+It **catches**: an unreadable file, lexer errors (unterminated quote), `#include`/`#define`
+errors, parser errors, and — on the analyzer built here — an unknown widget class
+(`widget: No such widget: ...`; the DevKit docs call that last one unreliable, so do not lean on it).
+It **does not**: evaluate expressions, check props, assets or paths, or show how the skin renders.
+A pass is "this parses", not "this looks right"; layout and focus still need `preview` or the live plugin.
+(dev.10; measured on a scratch plugin: valid view `OK` exit 0, unterminated quote `view:4: Unterminated quote` exit 1.)
 
 ## The edit/reload loop
 
@@ -127,22 +148,28 @@ mdev preview --name preview [--fixture fixture.json] [--shot --out /abs/new.png]
 ```
 
 `preview` attaches to a running named session; it does not start one. `mdev run --name N`
-loads the core's `viewpreview` helper automatically (`--no-preview-helper` turns that off),
-so no `-p .../viewpreview` is needed. Options go **before** the view path (`mdev preview -h`).
+loads the `viewpreview` helper automatically (`--no-preview-helper` turns that off),
+so no `-p .../viewpreview` is needed. The helper is embedded in the DevKit (dev.10): no core
+checkout is looked up, and it works on **C Movian and Movian Go** alike. An explicit `-p DIR` helper still wins. Options go **before** the view path (`mdev preview -h`).
 It renders one view with no navbar, sidebar or directory chrome around it, through a
 `page.type = "raw"` page whose `metadata.glwview` points at a staged `#include` wrapper that references your original view. Without
 `--shot` it prints the `viewpreview:show:...` route it opened; `--shot --out` also saves a PNG.
 
 **The view and the `--fixture` file must each be inside one of the session's `-p` directories**
-(dev.9; the helper's own directory also counts). Otherwise it
+(the helper's own directory also counts). Otherwise it
 refuses with exit 1: `mdev: preview input "../other/list.view" is outside this session's
 dev plugin directories; start it with -p DIR`. The helper's own `views/` also work, so
 the core's `support/devtools/viewpreview/views/demo-list.view` previews in a session
 with no `-p` at all. Relative view and `--fixture` paths resolve against your cwd.
 A plugin's own view with a relative `source: "../fixtures/pic.png"` rendered the image
 (dev.9, screenshot inspected).
+`--name preview` is only this skill's convention; any owned session name works.
 
-**Movian Go is not supported by `preview` until DevKit dev.10**; use the live plugin there.
+**`preview` also works on Movian Go** (dev.10; DevKit live report: rendered fixture, include and
+image on Go 8.4.6). Behaviour you can rely on: each successful preview prunes the earlier render
+directories; a second `preview` while one is running in the same session is refused
+(`another preview is running in this session`); options after the view path exit 2 with a usage line
+instead of failing silently.
 
 **The fixture is JSON, not a view.** It supplies the page model your view binds
 against, so you can iterate on markup without a live data source. Fixtures belong
@@ -184,7 +211,7 @@ in `page.metadata.viewpreviewError` **and** in the log as
 caught in JS, but is logged as `GLW [ERROR]: Error <file>:<line>: <message>`.
 `mdev preview` looks in the fresh log for the helper's `viewpreview: ERROR:` line and for a
 `GLW [ERROR]` line that names your view file, and **exits 1** with `mdev: preview error: <line>`
-on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9: an unclosed `{` gave
+on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9 (dev.10 adds only the cleanups above): an unclosed `{` gave
 `Unexpected end of file`, an unterminated string gave `Unterminated quote`, a missing
 `--fixture` file gave `mdev: read preview input ...`; each exit 1. That is `preview`
 only: plain `reload` is still not proven for lexer errors (see Known false green).
@@ -219,8 +246,7 @@ rounds on the pilot page; follow it in order.
    deltas: fonts and antialiasing, exact colours, placeholder art, icon glyphs.
    Without this list you will chase pixels forever.
 3. **Static gate before every render:**
-   `"$(mdev core)"/build.debug/movian-analyze --check <view>` — instant, catches
-   parse errors without touching the instance. Macro note: GLW `#define` bodies
+   `mdev check views <view>` — instant, catches parse errors without touching the instance. Macro note: GLW `#define` bodies
    must be `{ ... }` blocks; expression-shaped macros do not parse.
 4. **Render and screenshot:** `mdev preview --name preview --fixture <json> --shot --out /abs/new.png <view>`
    (view and fixture must be inside a `-p` dir of the session), then
