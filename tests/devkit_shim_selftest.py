@@ -269,7 +269,7 @@ def main() -> int:
         script(evil / f"mdev-{plat}", f'[ "$1" = --version ] && {{ echo {VERSION}; exit 0; }}\necho EVIL\n')
         h4 = tmp / "dl-bad"; h4.mkdir()
         rc, out, err = dl(h4, f"file://{evil}")
-        ok("wrong sha256: exit 1, names the mismatch, HOME still empty", (rc, "sha256" in err, list(h4.iterdir())), (1, True, []))
+        ok("wrong sha256: exit 1, names the mismatch, HOME still empty", (rc, "sha256" in err and "--devkit-src" in err and "--no-devkit" in err, list(h4.iterdir())), (1, True, []))
         rc, out, err = dl(h4, f"file://{tmp}/no-such-release")
         ok("offline/missing asset: exit 1, names --devkit and --devkit-src, HOME empty",
            (rc, "--devkit FILE" in err or "--devkit /abs" in err, "--devkit-src" in err, list(h4.iterdir())), (1, True, True, []))

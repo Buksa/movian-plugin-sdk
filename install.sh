@@ -101,6 +101,7 @@ if [ -z "$devkit" ] && [ -z "$devkit_src" ] && [ -z "$no_devkit" ]; then
     echo "error: could not download $url" >&2; echo "$hint" >&2; exit 1; }
   if [ "$(devkit_sha256 "$build_dir/mdev")" != "$want" ]; then
     echo "error: sha256 of the downloaded $plat asset does not match lib/devkit.pin; nothing installed" >&2
+    echo "$hint" >&2
     exit 1
   fi
   chmod 755 "$build_dir/mdev"
