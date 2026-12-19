@@ -7,7 +7,7 @@ exposed by `mdev` need a fallback direct launch.
 ## Default Plugin Smoke Launch
 
 ```bash
-mdev run --name <test> -p "$PLUGIN" "$START_URL"
+mdev run --name <test> -p "$PLUGIN" "$START_URL"   # flags first, start URL last
 ```
 
 Equivalent to a direct launch of:
@@ -26,14 +26,15 @@ Equivalent to a direct launch of:
   navigation/tuning trace (`|N|` and `|T|`) to stdout.
 - `--disable-upgrades` removes plugin-repository/upgrade noise from route
   smoke logs.
-- `--persistent` and `--cache` keep tests isolated (`mdev` manages these
-  under `/tmp/mdev/<name>/`).
+- `--persistent` and `--cache` keep tests isolated (`mdev` manages these under
+  `<UserConfigDir>/movian-devkit/sessions/<name>/{persistent,cache}`; run on dev.8.
+  The Python mdev used `/tmp/mdev/<name>/`).
 - `-p` loads a development plugin directory.
 
 ## Playback / HLS / Probe Runs
 
 Add `--libav-log` only when the test needs FFmpeg/probe/HLS diagnostics
-(`mdev run --libav-log ...`):
+(`mdev run --name N --libav-log ...`):
 
 ```bash
 "$(mdev core)"/build.debug/movian -d --libav-log --disable-upgrades ...
@@ -96,7 +97,7 @@ touch start/end/move in GLW pointer handling.
 
 For input logging, prefer developer setting `inputevents` and, if relevant,
 `touchevents`. These are stored under the `dev` settings store and can be
-enabled through settings UI, STPP, or `mdev run --dev-flags`.
+enabled through settings UI, STPP, or `mdev run --name N --dev-flags K=1`.
 
 ## Usage Event Tracing
 
@@ -165,9 +166,9 @@ investigated and include them in the artifact summary.
 switch, and the HTTP `/api/prop` path `settings/dev/nodes/<flag>` returns 404
 in this build (settings sit under `global/settings/apps/nodes`, which STPP
 reaches over its WebSocket but the plain HTTP prop API does not). The
-reliable, profile-scoped way to enable them is `mdev run --dev-flags
+reliable, profile-scoped way to enable them is `mdev run --name N --dev-flags
 smbdebug=1,ecmascriptdebug=1`, which writes the htsmsg JSON store file before
-launch (`persistent_file.c` builds the path as `<persistent>/settings/<group>`
+launch (run on dev.8: `<profile>/settings/dev` held `{"ecmascriptdebug":1,"smbdebug":1}`; `persistent_file.c` builds the path as `<persistent>/settings/<group>`
 and `htsmsg_store.c` reads it as JSON). Toggling at runtime over STPP
 (`settings.dev.nodes.<flag>.value`, string `"1"`/`"0"`) works only for an
 instance already wired to an STPP client; prefer the JSON-store seed for
@@ -177,9 +178,11 @@ scripted smokes.
 
 `movian -d > log 2>&1 &` runs fully buffered: trace lines sit in the stdio
 buffer and are lost if the process is killed (e.g. a smoke's cleanup trap) or
-while it stays idle. `mdev` already wraps the binary with `stdbuf -oL -eL`
-(`support/devtools/mdevlib/harness.py: build_argv()`); if you launch directly
-instead, do the same:
+while it stays idle. the Python `mdev` wrapped the binary with `stdbuf -oL -eL`
+(`support/devtools/mdevlib/harness.py: build_argv()`). The DevKit's launch has no
+`stdbuf` (`/proc/PID/cmdline` of a run, `runtime_session_unix.go:333`); its log
+showed lines within the same second in the live check, but whether a killed run
+loses buffered tail is not tested. If you launch directly instead, do the same as Python:
 
 ```sh
 stdbuf -oL -eL "$(mdev core)"/build.debug/movian -d ... >"$LOG" 2>&1 &

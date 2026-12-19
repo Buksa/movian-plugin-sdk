@@ -175,32 +175,25 @@ One small post-GC memory change is not conclusive.
 
 ### Structured snapshot
 
-The scripts ported from the Codex skill now live in
-`support/devtools/mdevlib/` and run as modules from `support/devtools/`
-(they are not yet wired into a dedicated `mdev` subcommand):
+The DevKit does this natively; `--name` picks a session started with
+`mdev run --name` (`movian:run`):
 
 ```bash
-cd support/devtools
-
 # broad agent-oriented inspection (HTTP surface + STPP)
-python3 -m mdevlib.movian_agent snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --http-surface --stpp \
-  --output /tmp/movian-agent/snapshot.json
+mdev agent snapshot --name dev --http-surface --stpp \
+  --output /tmp/movian-agent/snapshot.json          # --output must be a new file
 
-# lightweight prop/ECMAScript-only snapshot
-python3 -m mdevlib.movian_diag_snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --output /tmp/movian-diag.json
-
-python3 -m mdevlib.movian_diag_snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --gc \
-  --output /tmp/movian-diag-after-gc.json
+# lightweight prop/ECMAScript-only snapshot; `diag` takes --base-url or --config/--target, not --name
+mdev diag --base-url "http://127.0.0.1:$port" --output /tmp/movian-diag.json
+mdev diag --base-url "http://127.0.0.1:$port" --gc --output /tmp/movian-diag-after-gc.json
 ```
 
-`$port` is whatever `mdev run`/`mdev props`/`mdev log` reports for your
-instance (or read it from `/tmp/mdev/<name>/state.json`). These scripts
+(`agent snapshot --name dev --full --output F` and `mdev diag --base-url URL --output F`
+were run on dev.8; `--gc` was not.) `$port` is the `port` in `mdev session --name dev`
+(`port:0` = unknown). The older Python form
+(`python3 -m mdevlib.movian_agent|movian_diag_snapshot` from the core's
+`support/devtools/`, port from `/tmp/mdev/<name>/state.json`) belongs to `mdev py`
+sessions only. The DevKit commands
 record structured page props, subscriber anchors, context counts, and
 optional GC deltas without embedding full raw logs or response bodies.
 

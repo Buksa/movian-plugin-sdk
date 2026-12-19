@@ -183,7 +183,7 @@ get any checking at all, and the clean `tsc` run before that was **vacuous**.
   template literal instead of rejecting it, so the check goes green and Duktape throws
   `SyntaxError: invalid token` at load. That is the mechanism that hid a real dialect
   error rather than catching it.
-- **Verify by loading, never by compiling.** `mdev run -p .` — see `movian:run`.
+- **Verify by loading, never by compiling.** `mdev run --name dev -p .` — see `movian:run`.
 - Where a build already exists, edit the **source**, never the artifact (HDRezka ships
   both). None of the three build-requiring trees in the corpus loads as checked out.
 - A transpiler never supplies the *library*: m7-jellyfin still hand-writes

@@ -59,8 +59,9 @@ subsequent navigation.
 
 ## Race Tests
 
-Run two separate scenarios on isolated profiles (separate `mdev --name`
-instances, or the same instance reopened via `mdev open` between runs):
+Run two separate scenarios on isolated profiles (separate `mdev run --name`
+sessions, or the same session reopened via `mdev open --name N` between runs —
+open another route in between: the DevKit refuses to open the URL that is already current):
 
 1. Normal load: wait for all requests, then prove the ready prop, the focus
    trigger, and `FocusMethod` on the stable target.
@@ -81,7 +82,8 @@ from a different skin view look like a failure of the custom page.
 
 - `/api/input/action/<Action>` is valid for focus-routing and race behavior.
 - It may not produce the visible `isNavFocused()` highlight.
-- X11 input (`support/devtools/mdevlib/x11_keypress.py`) is preferable for
+- X11 input (`mdev x11 key --display :N <Key>` in the DevKit, needs `xdotool`; the Python
+  `support/devtools/mdevlib/x11_keypress.py` under `mdev py`) is preferable for
   visual cursor proof only when the GLW log shows the intended `Up`, `Down`,
   `Left`, or `Right` event (launch with `--debug-glw`; see `debug-flags.md`).
 - The first action sent right after a page opens is sometimes dropped

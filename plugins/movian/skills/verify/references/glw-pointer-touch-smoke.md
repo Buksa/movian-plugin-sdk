@@ -29,15 +29,16 @@ cloned section, so rows retain independent positions.
 
 Keep optional UI disabled in the tracked fixture when that is the intended
 default. For scrollbar smoke, copy the fixture to `/tmp`, enable the
-scrollbar only in that copy, and load the temporary plugin with `mdev run -p
+scrollbar only in that copy, and load the temporary plugin with `mdev run --name N -p
 <copy-dir>`.
 
 ## Input Matrix
 
 Launch Movian with an isolated profile and `--pointer-is-touch` for touch
-gestures (fallback direct launch; not yet an `mdev run` flag). Use
-`support/devtools/mdevlib/x11_pointer.py` for pointer input and
-`support/devtools/mdevlib/x11_keypress.py` for visible keyboard focus.
+gestures (fallback direct launch; not an `mdev run` flag in the DevKit's `run -h` either). Use
+`mdev x11 move|drag|wheel` for pointer input and `mdev x11 key` for visible keyboard focus
+(DevKit; needs `xdotool`; only `x11 key` was run, `application_effect_verified:false`), or the
+Python `support/devtools/mdevlib/x11_pointer.py` / `x11_keypress.py` under `mdev py`.
 
 Prove each behavior independently:
 
@@ -52,7 +53,7 @@ Prove each behavior independently:
 ## Kinetic And Grab Checks
 
 Capture screenshots before release, immediately after release, and 200-800
-ms later (`mdev shot` for each). Kinetic scrolling passes when the selected
+ms later (`mdev shot --name N --out PATH` for each, a new path each time). Kinetic scrolling passes when the selected
 row continues moving after release while other rows remain stable.
 
 Repeat the drag with the release point outside the original row. It must
@@ -66,15 +67,15 @@ by the current scroll owner and can reach a parent after vertical handoff.
 
 ## Evidence
 
-Store artifacts under `/tmp/movian-*-smoke` (or alongside the `mdev`
-instance's own state):
+Store artifacts under `/tmp/movian-*-smoke` (or alongside the session
+directory from `mdev session --name N`):
 
 - exact launch and input commands;
-- Movian log (`mdev log`);
-- page title and `loading=0`-or-void (`mdev props`);
-- before/release/delayed screenshots (`mdev shot`);
+- Movian log (`mdev log --name N`);
+- page title and `loading=0`-or-void (`mdev props --name N`);
+- before/release/delayed screenshots (`mdev shot --name N`);
 - per-row or per-scrollbar screenshots;
-- log grep for JS, GLW, assertion, signal, and crash failures (`mdev log
+- log grep for JS, GLW, assertion, signal, and crash failures (`mdev log --name N
   --errors`).
 
 Do not infer motion from logs alone. Read the visible card labels or
