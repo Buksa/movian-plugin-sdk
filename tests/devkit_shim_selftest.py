@@ -283,6 +283,15 @@ def main() -> int:
         k5 = h5 / ".local/lib/movian-sdk/devkit/mdev"
         rc, _, _ = dl(h5, "file:///none", ["--devkit", str(k5)])
         ok("self-reinstall of a downloaded binary keeps the release marker", (rc, Path(f"{k5}.release").exists()), (0, True))
+        # a directory where the staging file goes: refused, and the previous shims survive
+        h6 = tmp / "dl-stage"; h6.mkdir()
+        install(h6, ["--devkit", str(good)])
+        shim6 = h6 / ".local/bin/mdev"
+        shim6.write_text("#!/bin/sh\n# previous shim\n")
+        (h6 / ".local/lib/movian-sdk/devkit/mdev.new").mkdir()
+        rc, err = install(h6, ["--devkit", str(good)])
+        ok("directory at mdev.new: exit 1, says so, previous shim untouched, mdev still a file",
+           (rc, "not a regular file" in err, "previous shim" in shim6.read_text(), (h6 / ".local/lib/movian-sdk/devkit/mdev").is_file()), (1, True, True, True))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit"])
         ok("--no-devkit: exit 0, shims installed, no DevKit", (rc, (h4 / ".local/bin/mdev").exists(), (h4 / ".local/lib/movian-sdk/devkit").exists()), (0, True, False))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit", "--devkit", str(good)])

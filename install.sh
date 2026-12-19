@@ -158,6 +158,30 @@ install_file() {
 }
 
 echo "Installing Movian SDK shims:"
+# Install the DevKit binary validated above, BEFORE the shims: a DevKit failure then leaves the
+# previous shims alone. It lives off PATH, in $libdir/devkit/, so the shim stays the only mdev.
+# Staged next to the target and renamed: a failure leaves the old one. (Later failures, such as a
+# bad core path, still leave what was installed by then: there is no full rollback.)
+if [ -n "$devkit" ]; then
+  kitdir="$libdir/devkit"
+  mkdir -p "$kitdir" || exit 1
+  if [ "$devkit" -ef "$kitdir/mdev" ]; then
+    echo "  kept $kitdir/mdev (already the installed binary)"
+  else
+    for t in "$kitdir/mdev.new" "$kitdir/mdev"; do
+      if { [ -e "$t" ] || [ -L "$t" ]; } && { [ -L "$t" ] || [ ! -f "$t" ]; }; then
+        echo "error: $t exists and is not a regular file; remove it and rerun" >&2; exit 1
+      fi
+    done
+    install -m 755 "$devkit" "$kitdir/mdev.new" || { echo "error: could not stage $kitdir/mdev.new" >&2; exit 1; }
+    mv -f "$kitdir/mdev.new" "$kitdir/mdev" || { echo "error: could not install $kitdir/mdev" >&2; exit 1; }
+    echo "  installed $kitdir/mdev ($("$kitdir/mdev" --version | head -1))"
+    # Mark the origin: devkit_check re-verifies the sha256 only for a release download. Not touched
+    # when the installed binary itself was given: it keeps whatever origin it had.
+    if [ -n "$downloaded" ]; then : > "$kitdir/mdev.release"; else rm -f "$kitdir/mdev.release"; fi
+  fi
+fi
+
 install_file "$here/lib/locate.sh" "$libdir/locate.sh"
 install_file "$here/lib/reachable.sh" "$libdir/reachable.sh"
 install_file "$here/lib/devkit.sh" "$libdir/devkit.sh"
@@ -166,21 +190,6 @@ install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
-
-# Install the DevKit binary validated above. It lives off PATH, in $libdir/devkit/, so the shim
-# stays the only mdev. Staged next to the target and renamed: a failure leaves the old one.
-if [ -n "$devkit" ]; then
-  mkdir -p "$libdir/devkit"
-  if [ "$devkit" -ef "$libdir/devkit/mdev" ]; then
-    echo "  kept $libdir/devkit/mdev (already the installed binary)"
-  else
-    install -m 755 "$devkit" "$libdir/devkit/mdev.new" && mv -f "$libdir/devkit/mdev.new" "$libdir/devkit/mdev"
-    echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
-    # Mark the origin: devkit_check re-verifies the sha256 only for a release download. Not touched
-    # when the installed binary itself was given: it keeps whatever origin it had.
-    if [ -n "$downloaded" ]; then : > "$libdir/devkit/mdev.release"; else rm -f "$libdir/devkit/mdev.release"; fi
-  fi
-fi
 
 if [ -n "$core" ]; then
   case "$core" in
