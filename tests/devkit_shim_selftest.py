@@ -263,6 +263,11 @@ def main() -> int:
         ok("a marked binary whose bytes changed fails devkit_check (sha256)", subprocess.run(
             ["/bin/bash", "-c", f'MOVIAN_SDK_LIB={tree}/lib; . "$MOVIAN_SDK_LIB/devkit.sh"; devkit_check {kit}'],
             capture_output=True, text=True).returncode, 1)
+        side = tmp / "ran-version"
+        script(kit, f'[ "$1" = --version ] && {{ touch {side}; echo {VERSION}; exit 0; }}\n')
+        r = subprocess.run(["/bin/bash", "-c", f'MOVIAN_SDK_LIB={tree}/lib; . "$MOVIAN_SDK_LIB/devkit.sh"; devkit_check {kit}'],
+                           capture_output=True, text=True)
+        ok("a marked binary with a wrong sha256 is rejected WITHOUT being executed", (r.returncode, side.exists()), (1, False))
         rc, _ = install(h3, ["--devkit", str(good)])
         ok("--devkit afterwards drops the marker (version-only check)", (rc, Path(f"{kit}.release").exists()), (0, False))
         evil = tmp / "evil-release"

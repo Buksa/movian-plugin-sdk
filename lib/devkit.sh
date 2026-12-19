@@ -36,12 +36,7 @@ devkit_sha256() {
 # (a --devkit/--devkit-src build has another hash and is checked by version alone).
 devkit_check() {
   local kit="$1" got plat var want
-  got="$("$kit" --version 2>/dev/null | sed -n '1{s/^mdev //;p;q}')"
-  if [ "$got" != "$MOVIAN_DEVKIT_PIN_VERSION" ]; then
-    echo "mdev: DevKit $kit is '${got:-unknown}', this SDK is pinned to $MOVIAN_DEVKIT_PIN_VERSION." >&2
-    echo "  fix: ./install.sh (downloads it), ./install.sh --devkit /abs/path/to/mdev-$MOVIAN_DEVKIT_PIN_VERSION, or --devkit-src DIR at $MOVIAN_DEVKIT_PIN_COMMIT" >&2
-    return 1
-  fi
+  # The sha256 comes first: a modified release binary must be rejected before it is ever executed.
   if [ -f "$kit.release" ]; then
     plat="$(devkit_platform)" || plat=""
     var="MOVIAN_DEVKIT_PIN_SHA256_${plat//-/_}"
@@ -50,6 +45,12 @@ devkit_check() {
       echo "mdev: DevKit $kit was downloaded but does not match the pinned sha256. fix: ./install.sh" >&2
       return 1
     fi
+  fi
+  got="$("$kit" --version 2>/dev/null | sed -n '1{s/^mdev //;p;q}')"
+  if [ "$got" != "$MOVIAN_DEVKIT_PIN_VERSION" ]; then
+    echo "mdev: DevKit $kit is '${got:-unknown}', this SDK is pinned to $MOVIAN_DEVKIT_PIN_VERSION." >&2
+    echo "  fix: ./install.sh (downloads it), ./install.sh --devkit /abs/path/to/mdev-$MOVIAN_DEVKIT_PIN_VERSION, or --devkit-src DIR at $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+    return 1
   fi
 }
 
