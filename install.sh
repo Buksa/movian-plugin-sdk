@@ -74,16 +74,18 @@ if [ -n "$devkit_src" ]; then
   command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
   # shellcheck source=lib/devkit.pin
   . "$here/lib/devkit.pin"
-  have="$(git -C "$devkit_src" rev-parse HEAD 2>/dev/null || true)"
-  if [ "$have" != "$MOVIAN_DEVKIT_PIN_COMMIT" ]; then
-    echo "error: $devkit_src is at '${have:-no git HEAD}', the pin is $MOVIAN_DEVKIT_PIN_COMMIT" >&2
-    echo "  fix: git -C $devkit_src checkout $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+  if ! git -C "$devkit_src" cat-file -e "$MOVIAN_DEVKIT_PIN_COMMIT^{commit}" 2>/dev/null; then
+    echo "error: $devkit_src has no commit $MOVIAN_DEVKIT_PIN_COMMIT (the pin)" >&2
+    echo "  fix: git -C $devkit_src fetch, or point --devkit-src at a checkout that has it" >&2
     exit 1
   fi
   # The trap owns exactly this directory, on every exit path.
   build_dir="$(mktemp -d)"
   trap 'rm -rf -- "$build_dir"' EXIT
-  (cd "$devkit_src" && GOTOOLCHAIN=go1.23.12 go build -o "$build_dir/mdev" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
+  # Build the pinned commit itself, never the working tree (local edits would install as "pinned").
+  mkdir "$build_dir/src"
+  git -C "$devkit_src" archive "$MOVIAN_DEVKIT_PIN_COMMIT" | tar -x -C "$build_dir/src" || { echo "error: could not export $MOVIAN_DEVKIT_PIN_COMMIT" >&2; exit 1; }
+  (cd "$build_dir/src" && GOTOOLCHAIN=go1.23.12 go build -o "$build_dir/mdev" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
   devkit="$build_dir/mdev"
 fi
 if [ -n "$devkit" ]; then

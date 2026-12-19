@@ -151,7 +151,7 @@ def main() -> int:
         ok("setup: a normal install", install(h, ["--devkit", str(good)])[0], 0)
         before = snapshot(h)
         fake_bin = tmp / "fakebin"
-        script(fake_bin / "git", f'echo {PIN["MOVIAN_DEVKIT_PIN_COMMIT"]}\n')
+        script(fake_bin / "git", 'case "$3" in cat-file) exit 0;; archive) exit 0;; esac\n')
         script(fake_bin / "go", "exit 42\n")
         src = tmp / "src"
         src.mkdir()
@@ -160,13 +160,29 @@ def main() -> int:
         for label, extra, path in (
             ("wrong version", ["--devkit", str(bad_kit)], "/usr/bin:/bin"),
             ("both flags", ["--devkit", str(good), "--devkit-src", str(src)], "/usr/bin:/bin"),
-            ("source not at the pin", ["--devkit-src", str(src)], "/usr/bin:/bin"),
+            ("source lacks the pin commit", ["--devkit-src", str(src)], "/usr/bin:/bin"),
             ("build fails", ["--devkit-src", str(src)], f"{fake_bin}:/usr/bin:/bin"),
         ):
             rc, err = install(h, extra, path, scratch)
             ok(f"{label}: exit 1", rc, 1)
             ok(f"{label}: installation unchanged", snapshot(h) == before, True)
         ok("failed build leaves no temp directory behind", list(scratch.iterdir()), [])
+
+        print("--devkit-src builds the pinned commit, not a dirty working tree")
+        # fake git: the commit exists; `archive` yields a clean tree. fake go: records the marker it builds from.
+        clean = tmp / "clean-tree"
+        clean.mkdir()
+        (clean / "marker").write_text("clean")
+        (src / "marker").write_text("dirty")
+        built = tmp / "built-from"
+        git2 = tmp / "fakebin2"
+        script(git2 / "git", f'case "$3" in cat-file) exit 0;; archive) tar -c -C {clean} .;; esac\n')
+        script(git2 / "go", f'cat marker > {built}\n[ "$1" = build ] && echo \'echo {VERSION}\' > "$3"; chmod +x "$3"\n')
+        h2 = tmp / "dirty-home"
+        h2.mkdir()
+        rc, err = install(h2, ["--devkit-src", str(src)], f"{git2}:/usr/bin:/bin")
+        ok("dirty source: install succeeds", rc, 0)
+        ok("and the build saw the pinned commit's file, not the edit", built.read_text() if built.exists() else None, "clean")
 
         print("--devkit pointing at the installed binary is a no-op")
         inst = h / ".local/lib/movian-sdk/devkit/mdev"

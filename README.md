@@ -34,12 +34,12 @@ download is future work, after parity and 0.2.0):
 
 ```
 ./install.sh --devkit /abs/path/to/mdev            # a binary of the pinned version
-./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go)
+./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit itself (git archive, not your working tree; needs Go)
 ```
 
-A rejected DevKit (wrong version, both flags, source not at the pinned commit, failed build) is refused
-before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-95`; tested for an empty
-and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:136`). The DevKit is optional until
+A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build) is refused
+before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-97`; tested for an empty
+and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The DevKit is optional until
 the skills move to it.
 
 Status: being charted. See the issue labelled `wayfinder:map`.
