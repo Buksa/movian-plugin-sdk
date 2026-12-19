@@ -64,6 +64,36 @@ done
 . "$here/lib/reachable.sh"
 bindir="$(movian_sdk_normalise_bindir "$bindir")" || exit 1
 
+# The DevKit is checked (flags, pin, source checkout, build) BEFORE anything is installed:
+# a rejected --devkit/--devkit-src changes nothing, not even the shims.
+if [ -n "$devkit" ] && [ -n "$devkit_src" ]; then
+  echo "error: give --devkit or --devkit-src, not both" >&2; exit 1
+fi
+if [ -n "$devkit_src" ]; then
+  [ -d "$devkit_src" ] || { echo "error: '$devkit_src' is not a directory" >&2; exit 1; }
+  command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
+  # shellcheck source=lib/devkit.pin
+  . "$here/lib/devkit.pin"
+  have="$(git -C "$devkit_src" rev-parse HEAD 2>/dev/null || true)"
+  if [ "$have" != "$MOVIAN_DEVKIT_PIN_COMMIT" ]; then
+    echo "error: $devkit_src is at '${have:-no git HEAD}', the pin is $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+    echo "  fix: git -C $devkit_src checkout $MOVIAN_DEVKIT_PIN_COMMIT" >&2
+    exit 1
+  fi
+  # The trap owns exactly this directory, on every exit path.
+  build_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$build_dir"' EXIT
+  (cd "$devkit_src" && GOTOOLCHAIN=go1.23.12 go build -o "$build_dir/mdev" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
+  devkit="$build_dir/mdev"
+fi
+if [ -n "$devkit" ]; then
+  [ -f "$devkit" ] && [ -x "$devkit" ] || { echo "error: '$devkit' is not an executable file" >&2; exit 1; }
+  # shellcheck disable=SC2034 # read by the sourced devkit.sh
+  MOVIAN_SDK_LIB="$here/lib"  # devkit.sh reads the pin from here
+  . "$here/lib/devkit.sh"
+  devkit_check "$devkit" || exit 1
+fi
+
 mkdir -p "$bindir" "$libdir" "$(dirname "$config")"
 
 # Never clobber silently: an existing file that differs is backed up first.
@@ -99,36 +129,16 @@ install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
 
-# The DevKit binary lives off PATH, in $libdir/devkit/, so the shim stays the only mdev.
-# Nothing is installed unless it is the pinned version (and sha256, when the pin has one).
-if [ -n "$devkit" ] && [ -n "$devkit_src" ]; then
-  echo "error: give --devkit or --devkit-src, not both" >&2; exit 1
-fi
-if [ -n "$devkit_src" ]; then
-  [ -d "$devkit_src" ] || { echo "error: '$devkit_src' is not a directory" >&2; exit 1; }
-  command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
-  # shellcheck source=lib/devkit.pin
-  . "$here/lib/devkit.pin"
-  have="$(git -C "$devkit_src" rev-parse HEAD 2>/dev/null || true)"
-  if [ "$have" != "$MOVIAN_DEVKIT_PIN_COMMIT" ]; then
-    echo "error: $devkit_src is at '${have:-no git HEAD}', the pin is $MOVIAN_DEVKIT_PIN_COMMIT" >&2
-    echo "  fix: git -C $devkit_src checkout $MOVIAN_DEVKIT_PIN_COMMIT" >&2
-    exit 1
-  fi
-  built="$(mktemp -d)/mdev"
-  (cd "$devkit_src" && GOTOOLCHAIN=go1.23.12 go build -o "$built" ./cmd/mdev) || { echo "error: go build failed" >&2; exit 1; }
-  devkit="$built"
-fi
+# Install the DevKit binary validated above. It lives off PATH, in $libdir/devkit/, so the shim
+# stays the only mdev. Staged next to the target and renamed: a failure leaves the old one.
 if [ -n "$devkit" ]; then
-  [ -f "$devkit" ] && [ -x "$devkit" ] || { echo "error: '$devkit' is not an executable file" >&2; exit 1; }
-  # shellcheck disable=SC2034 # read by the sourced devkit.sh
-  MOVIAN_SDK_LIB="$here/lib"  # devkit.sh reads the pin from here
-  . "$here/lib/devkit.sh"
-  devkit_check "$devkit" || exit 1
   mkdir -p "$libdir/devkit"
-  install -m 755 "$devkit" "$libdir/devkit/mdev"
-  echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
-  [ -z "$devkit_src" ] || rm -rf "$(dirname "$devkit")"
+  if [ "$devkit" -ef "$libdir/devkit/mdev" ]; then
+    echo "  kept $libdir/devkit/mdev (already the installed binary)"
+  else
+    install -m 755 "$devkit" "$libdir/devkit/mdev.new" && mv -f "$libdir/devkit/mdev.new" "$libdir/devkit/mdev"
+    echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
+  fi
 fi
 
 if [ -n "$core" ]; then
