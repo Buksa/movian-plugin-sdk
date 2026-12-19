@@ -277,6 +277,12 @@ def main() -> int:
         script(un / "uname", 'case "$1" in -s) echo Plan9;; *) echo mips;; esac\n')
         rc, out, err = dl(h4, f"file://{rel}", path=f"{un}:/usr/bin:/bin")
         ok("unsupported platform: exit 1, clear error, HOME empty", (rc, "no DevKit release for Plan9/mips" in err, "--devkit-src" in err, list(h4.iterdir())), (1, True, True, []))
+        # a marked installation given back to --devkit keeps its marker (sha256 re-check stays on)
+        h5 = tmp / "dl-self"; h5.mkdir()
+        dl(h5, f"file://{rel}")
+        k5 = h5 / ".local/lib/movian-sdk/devkit/mdev"
+        rc, _, _ = dl(h5, "file:///none", ["--devkit", str(k5)])
+        ok("self-reinstall of a downloaded binary keeps the release marker", (rc, Path(f"{k5}.release").exists()), (0, True))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit"])
         ok("--no-devkit: exit 0, shims installed, no DevKit", (rc, (h4 / ".local/bin/mdev").exists(), (h4 / ".local/lib/movian-sdk/devkit").exists()), (0, True, False))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit", "--devkit", str(good)])

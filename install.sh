@@ -176,9 +176,10 @@ if [ -n "$devkit" ]; then
   else
     install -m 755 "$devkit" "$libdir/devkit/mdev.new" && mv -f "$libdir/devkit/mdev.new" "$libdir/devkit/mdev"
     echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
+    # Mark the origin: devkit_check re-verifies the sha256 only for a release download. Not touched
+    # when the installed binary itself was given: it keeps whatever origin it had.
+    if [ -n "$downloaded" ]; then : > "$libdir/devkit/mdev.release"; else rm -f "$libdir/devkit/mdev.release"; fi
   fi
-  # Mark the origin: devkit_check re-verifies the sha256 only for a release download.
-  if [ -n "$downloaded" ]; then : > "$libdir/devkit/mdev.release"; else rm -f "$libdir/devkit/mdev.release"; fi
 fi
 
 if [ -n "$core" ]; then
