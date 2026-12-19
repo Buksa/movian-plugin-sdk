@@ -117,6 +117,19 @@ def main() -> int:
         rc, out, err = run(["kit", "probe"], home, core, tmp / "absent/mdev")
         ok("kit with no DevKit: 127 with the install fix", (rc, "install.sh --devkit" in err), (127, True))
 
+        print("skill text: no stale Python-mdev spelling stated as fact")
+        import re
+        stale = re.compile(r"mdevlib\.movian_agent|/tmp/mdev/|--force|mdev run (?!--name|-h)\S")
+        hits = []
+        for md in sorted((ROOT / "plugins/movian/skills").rglob("*.md")):
+            lines = md.read_text().splitlines()
+            for i, line in enumerate(lines):
+                # a mention is fine when its own line or the two before it say it is Python-only or a negation
+                ctx = " ".join(lines[max(0, i - 2):i + 1])
+                if stale.search(line) and not re.search(r"Python|mdev py|no `--force`|not an `mdev run` flag|belongs? to", ctx):
+                    hits.append(f"{md.relative_to(ROOT)}:{i + 1}")
+        ok("no skill line teaches /tmp/mdev, --force, movian_agent or a nameless `mdev run`", hits, [])
+
         print("install.sh --devkit installs the pinned binary off PATH, and only that")
         for label, kv, want in (("pinned", VERSION, True), ("other version", "0.0.1", False)):
             h = tmp / f"inst-{want}"
