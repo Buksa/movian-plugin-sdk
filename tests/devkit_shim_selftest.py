@@ -117,6 +117,20 @@ def main() -> int:
         rc, out, err = run(["kit", "probe"], home, core, tmp / "absent/mdev")
         ok("kit with no DevKit: 127 with the install fix", (rc, "install.sh --devkit" in err), (127, True))
 
+        print("the DevKit gets the core the SDK locator resolved, not its own config lookup")
+        cfghome = tmp / "cfghome"
+        (cfghome / ".config/movian-sdk").mkdir(parents=True)
+        (cfghome / ".config/movian-sdk/config.json").write_text(f'{{"core": "{core}"}}')
+        echo_kit = tmp / "echo/mdev"
+        script(echo_kit, f'[ "$1" = --version ] && {{ echo {VERSION}; exit 0; }}\necho "CORE=${{MOVIAN_CORE:-unset}}"\n')
+        env = {"HOME": str(cfghome), "XDG_CONFIG_HOME": str(tmp / "elsewhere"), "PATH": "/usr/bin:/bin",
+               "MOVIAN_SDK_LIB": str(ROOT / "lib"), "MOVIAN_DEVKIT": str(echo_kit), "TERM": "dumb"}
+        for sub in ("types", "run", "open"):
+            r = subprocess.run(["/bin/bash", str(ROOT / "bin/mdev"), sub, "--name", "x"], env=env, cwd=tmp,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            ok(f"{sub}: config only under $HOME/.config, XDG_CONFIG_HOME elsewhere", (r.returncode, r.stdout.strip()),
+               (0, f"CORE={core}"))
+
         print("skill text: no stale Python-mdev spelling stated as fact")
         import re
         stale = re.compile(r"mdevlib\.movian_agent|/tmp/mdev/|--force|mdev run (?!--name|-h)\S")

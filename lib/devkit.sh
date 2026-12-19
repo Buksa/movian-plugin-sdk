@@ -39,6 +39,10 @@ devkit_exec() {
   kit="$(devkit_path)"
   [ -x "$kit" ] || { echo "mdev: no DevKit at $kit. fix: ./install.sh --devkit /abs/path/to/mdev  (or --devkit-src DIR)" >&2; exit 127; }
   devkit_check "$kit" || exit 1
+  # Hand the DevKit the core THIS locator resolved: its own lookup reads
+  # os.UserConfigDir() ($XDG_CONFIG_HOME), the locator reads $HOME/.config, so two config
+  # files could name two cores. Silent when unresolved: a Movian Go target needs no core.
+  if movian_sdk_locate >/dev/null 2>&1; then export MOVIAN_CORE="$MOVIAN_SDK_CORE"; fi
   exec "$kit" "$@"
 }
 
