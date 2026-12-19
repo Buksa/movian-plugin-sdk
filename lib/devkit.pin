@@ -1,6 +1,6 @@
 # The DevKit this SDK is tested with. Sourced by lib/devkit.sh.
 # VERSION is compared with the first `mdev --version` word after "mdev ".
 # SHA256 is optional: set it (linux-amd64 build) once a release asset exists.
-MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.4
-MOVIAN_DEVKIT_PIN_COMMIT=34ad2058589973ec4fb4340b6a6bcf86bed49dcf
+MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.8
+MOVIAN_DEVKIT_PIN_COMMIT=91755bc927eca3a4bebff17a1090ebd654c8768f
 MOVIAN_DEVKIT_PIN_SHA256=
