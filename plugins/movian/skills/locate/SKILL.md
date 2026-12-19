@@ -173,8 +173,11 @@ LSP Servers instead of `No LSP servers`.
 
 Claude Code gets `.view` diagnostics from the `movian` plugin's own `.lsp.json`, which runs
 `mdev kit lsp --stdio` (the DevKit server; `.js` is deliberately not mapped, it would take
-every JS project). Claude Code starts `mdev` by name, so `~/.local/bin` must be on the
-`PATH` of the Claude Code process: run `./install.sh --fix-path`. The right commands are
+every JS project). Claude Code starts `mdev` by name, so the shim directory (default
+`~/.local/bin`, or `MOVIAN_SDK_BINDIR`) must be on the `PATH` of the Claude Code process.
+`./install.sh --fix-path` only edits `~/.bashrc`; it cannot change a process that is already
+running, and a GUI or non-Bash launcher need not read that file. (Re)start Claude Code from
+an environment whose `PATH` contains that directory. The right commands are
 `mdev kit lsp --stdio` (DevKit) or `movian-lsp --stdio` (Python); plain `mdev lsp` is the
 Python mdev, whose only subcommand is `doctor`, so `mdev lsp --stdio` exits 2 with a usage error.
 
