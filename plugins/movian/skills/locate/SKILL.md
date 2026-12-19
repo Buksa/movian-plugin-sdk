@@ -197,9 +197,10 @@ assets yet, so it is installed from a binary or a checkout, never downloaded:
 ```
 
 A wrong version is refused and installs nothing (`tests/devkit_shim_selftest.py`).
-**Without a DevKit** the same names fall back to the core's Python mdev
-(`bin/mdev`, `devkit_usable`), so nothing breaks — but then the DevKit-only
-behaviour in `movian:run` (`ready_verified`, per-plugin reload results, `--name` on
-`props`/`log`/`key`) is not there; `mdev doctor` says `devkit: not installed`. Named
+**The DevKit is a prerequisite.** Without a usable one `mdev run|stop|open|key|shot|log|props|reload|watch|preview|smoke`
+exit 1 with the install command and the pointer to `mdev py <cmd>` (the core's Python
+mdev, Python syntax; `bin/mdev`, `devkit_require`), and `mdev doctor` fails with
+`devkit: NOT INSTALLED` (or the version mismatch). `types`/`viewdoc` keep their SDK path
+without one. Named
 sessions are Unix only (README, "Named background sessions"). `movian-lsp` always
 runs the core's Python LSP.

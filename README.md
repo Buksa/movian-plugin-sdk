@@ -22,9 +22,10 @@ fragment), OMP (`.lsp.json` / `.omp/lsp.json`).
 (`run stop open key shot log props reload watch preview smoke`, `probe prop session agent diag stpp metadata x11 legacy ...`):
 since DevKit 0.2.0-dev.5 an attached command takes `--name NAME` and finds the session, log and
 witness itself (`docs/PYTHON-PORT.md`, "Changes (0.2.0-dev.5)"; README "Named background sessions").
-Without an installed (or with a not-pinned) DevKit the skills' names fall back to the core's Python mdev
-(`bin/mdev`, case "run|stop|open"; `tests/devkit_shim_selftest.py`, "with no DevKit"), so a user without
-the private DevKit keeps a working `mdev`. `lsp` always stays Python. Reach either explicitly:
+**The DevKit is required for the skills' names** (`run stop open key shot log props reload watch preview smoke`):
+without a usable pinned DevKit they exit 1 with the install command and the hint that the old harness is
+`mdev py <cmd>` with Python syntax (`bin/mdev`, `devkit_require`; `tests/devkit_shim_selftest.py`, "REQUIRE the
+DevKit"). `mdev doctor` fails (rc 1) when it is absent or stale. `lsp` always stays Python. Reach either explicitly:
 `mdev py ...` (Python, frozen), `mdev kit ...` (DevKit). `types` and `viewdoc` go to the DevKit
 unchanged, which resolves the core's artifacts itself (`cmd/mdev/core.go:18-31`; checked: same result
 as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `--refs` to `viewdoc`,
@@ -41,8 +42,8 @@ download is future work, after parity and 0.2.0):
 
 A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build) is refused
 before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-97`; tested for an empty
-and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The DevKit is optional until
-the skills move to it.
+and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The skills require the DevKit
+(owner decision 2026-12-19); a public release with downloadable assets is a later step.
 
 Status: being charted. See the issue labelled `wayfinder:map`.
 

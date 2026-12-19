@@ -42,10 +42,11 @@ description: Launch, stop, drive and observe a Movian instance from a plugin rep
 Mechanics only. **What counts as proof is a separate question** — see the
 `movian:verify` skill. This skill gets Movian running and gets data out of it.
 
-`mdev` is the SDK's shim. With the pinned Go DevKit installed it runs the DevKit
-for everything below; without one it falls back to the core's Python mdev, whose
-syntax is close but not identical (differences are marked "Python only"). Check
-with `mdev doctor` (the `devkit:` line). Evidence tags below are runs of
+`mdev` is the SDK's shim. **The pinned Go DevKit is a prerequisite** for everything
+below: without a usable one these commands exit 1 with the install hint (`movian:locate`).
+The core's old Python mdev stays reachable as `mdev py <cmd>`, but with its own syntax
+(differences are marked "Python only"). Check with `mdev doctor` (the `devkit:` line;
+absent or stale fails it). Evidence tags below are runs of
 `0.2.0-dev.8` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
 is a development preview, not a complete replacement for the Python mdev
 (`docs/PYTHON-PORT.md`, table at the top).

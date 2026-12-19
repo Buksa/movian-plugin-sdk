@@ -46,6 +46,19 @@ devkit_exec() {
   exec "$kit" "$@"
 }
 
+# The skills' names need the DevKit; no silent fallback to the Python mdev (owner decision 2026-12-19).
+devkit_require() {
+  local kit; kit="$(devkit_path)"
+  if [ ! -x "$kit" ]; then
+    echo "mdev: the DevKit is required for '$1' and none is installed at $kit." >&2
+  else
+    devkit_check "$kit" || true   # prints the version/sha256 mismatch
+  fi
+  echo "  fix: ./install.sh --devkit /abs/path/to/mdev-$MOVIAN_DEVKIT_PIN_VERSION   (or --devkit-src DIR at $MOVIAN_DEVKIT_PIN_COMMIT)" >&2
+  echo "  the old harness is still reachable as: mdev py $*   (Python syntax: no --name for props/log, float --timeout, /tmp/mdev state)" >&2
+  exit 1
+}
+
 # True when a DevKit binary is installed (it may still fail devkit_check).
 devkit_present() { [ -x "$(devkit_path)" ]; }
 

@@ -79,16 +79,22 @@ def main() -> int:
         print("the skills' names go to the pinned DevKit, argv untouched (--name selects the session)")
         for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke"):
             ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"DEVKIT {sub} --name x"))
-        print("lsp stays on the core's Python; with no DevKit (or a stale one) every skill name falls back to Python")
+        print("lsp stays on the core's Python; the skills' names REQUIRE the DevKit: no silent Python fallback")
         ok("lsp", run(["lsp", "doctor"], home, core, kit)[:2], (0, "PY lsp doctor"))
         stale0 = tmp / "stale0/mdev"
         fake_devkit(stale0, "0.0.1")
-        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "smoke"):
-            ok(f"{sub}: no DevKit", run([sub, "--name", "x"], home, core, None)[:2], (0, f"PY {sub} --name x"))
-        ok("run: stale DevKit", run(["run", "--name", "x"], home, core, stale0)[:2], (0, "PY run --name x"))
-        ok("py (explicit)", run(["py", "run", "-p", "."], home, core, kit)[:2], (0, "PY run -p ."))
-        ok("py also works with no DevKit at all", run(["py", "run"], home, core, None)[:2], (0, "PY run"))
-
+        shared = ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke")
+        for label, k in (("no DevKit", None), ("stale DevKit", stale0)):
+            for sub in shared:
+                rc, out, err = run([sub, "--name", "x"], home, core, k)
+                ok(f"{sub}: {label}: exit 1, nothing run, install + `mdev py {sub}` hint",
+                   (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
+        ok("py still reaches Python for a shared name", run(["py", "run", "--name", "x"], home, core, None)[:2],
+           (0, "PY run --name x"))
+        print("doctor fails without a usable DevKit")
+        for label, k in (("absent", None), ("stale", stale0)):
+            rc, out, err = run(["doctor"], home, core, k)
+            ok(f"doctor, DevKit {label}: rc 1 and says so", (rc, "devkit:" in out and ("NOT INSTALLED" in out or "0.0.1" in out)), (1, True))
         print("help and unknown names still reach Python when no DevKit is installed")
         for args in (["--help"], ["-h"], ["somenewcmd", "x"]):
             ok(f"no DevKit: {' '.join(args)}", run(args, home, core, None)[:2], (0, f"PY {' '.join(args)}"))
