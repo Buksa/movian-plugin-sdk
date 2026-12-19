@@ -293,6 +293,8 @@ def main() -> int:
         ok("directory at mdev.new: exit 1, says so, previous shim untouched, mdev still a file",
            (rc, "not a regular file" in err, "previous shim" in shim6.read_text(), (h6 / ".local/lib/movian-sdk/devkit/mdev").is_file()), (1, True, True, True))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit"])
+        rc, _, _ = dl(h3, f"file://{rel}", ["--no-devkit"])
+        ok("--no-devkit over an existing DevKit keeps it", (rc, (h3 / ".local/lib/movian-sdk/devkit/mdev").is_file()), (0, True))
         ok("--no-devkit: exit 0, shims installed, no DevKit", (rc, (h4 / ".local/bin/mdev").exists(), (h4 / ".local/lib/movian-sdk/devkit").exists()), (0, True, False))
         rc, out, err = dl(h4, f"file://{rel}", ["--no-devkit", "--devkit", str(good)])
         ok("--no-devkit with --devkit is refused", rc, 1)

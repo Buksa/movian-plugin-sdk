@@ -41,13 +41,16 @@ unsupported platform exits 1 and installs nothing, naming the alternatives:
 ./install.sh                                       # download + sha256-check the pinned release
 ./install.sh --devkit /abs/path/to/mdev            # a binary of the pinned version
 ./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit itself (git archive, not your working tree; needs Go)
-./install.sh --no-devkit                           # locator/types only; the skills will say the DevKit is missing
+./install.sh --no-devkit                           # do not install or replace a DevKit (an installed one is kept); with none, the skills say it is missing
 ```
 
 A downloaded binary is marked (`devkit/mdev.release`) and `mdev` re-checks its sha256 on every run; a `--devkit` or
-`--devkit-src` binary has another hash and is checked by version only. A rejected DevKit (wrong version, both flags,
-source without the pinned commit, failed build, bad sha256) is refused before anything is installed: exit 1, shims
-and libraries untouched. Giving the already installed binary to `--devkit` is a no-op. The skills require the
+`--devkit-src` binary has another hash and is checked by version only. A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build, bad sha256, failed
+download) is refused before anything is installed: exit 1, shims and libraries untouched. The DevKit is installed
+before the shims, so a DevKit install failure (for example a directory where `devkit/mdev.new` goes) also leaves the
+previous shims; there is no full rollback, and a later failure such as an invalid core path leaves what was already
+installed. `--no-devkit` only skips installing a DevKit: it never removes or replaces one that is already installed.
+Giving the already installed binary to `--devkit` is a no-op. The skills require the
 DevKit (owner decision 2026-12-19).
 
 Status: being charted. See the issue labelled `wayfinder:map`.

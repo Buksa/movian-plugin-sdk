@@ -19,7 +19,8 @@
 #                     check its sha256 against lib/devkit.pin, then install it. Base URL override:
 #                     MOVIAN_DEVKIT_BASE_URL. No network or unsupported platform: the error names
 #                     the two options below.
-#   --no-devkit       install only the locator/types shims; the skills will report the DevKit missing.
+#   --no-devkit       do not install or replace a DevKit; an already installed one is kept, and with
+#                     none the skills report the DevKit missing.
 #   --devkit FILE     install an already built Go DevKit `mdev` (must be the pinned
 #                     version in lib/devkit.pin) as the binary the shim runs.
 #   --devkit-src DIR  build it from a movian-devkit checkout at the pinned commit
