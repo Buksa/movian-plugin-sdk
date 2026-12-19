@@ -513,7 +513,7 @@ icon+title rows through the `default` fallback. The three plugins with rich deta
 - If both are set, `asyncPaginator` wins and `paginator` is dead code.
 
 **Use `asyncPaginator`.** `[6/9]` and the reason is structural: it composes with
-callback HTTP, while `paginator` blocks the Duktape context and is viable only where
+callback HTTP, while `paginator` must return its answer, so it is viable only where
 requests are synchronous. Its one correct user is qobuz; its other user, tmdb, got it
 wrong — `tmdb.js:263-300` drains the entire result set in a `while(true)` on first call,
 and a second copy of the same function has the assignment commented out.
