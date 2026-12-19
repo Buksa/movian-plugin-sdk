@@ -15,6 +15,30 @@ The layer splits in two:
 Delivery targets: Claude Code (plugin marketplace), Codex (`AGENTS.md`
 fragment), OMP (`.lsp.json` / `.omp/lsp.json`).
 
+## ⚠️ Disclaimer
+
+This is a personal, experimental hobby project created
+for educational and research purposes.
+
+I am not a professional software developer.
+This project is developed with extensive assistance
+from AI coding tools and agents.
+
+The software may contain bugs, incomplete features,
+security vulnerabilities, and unexpected behavior.
+
+- Provided "AS IS", without any warranties.
+- Use at your own risk.
+- No guarantees of stability, security, or compatibility.
+- No obligation to provide support, maintenance, or updates.
+- Always back up your data before using this software.
+
+To the fullest extent permitted by applicable law,
+the author accepts no liability for any damages or
+data loss resulting from the use of this software.
+
+Contributions, improvements, and feedback are welcome.
+
 ## mdev and the Go DevKit
 
 `mdev` on PATH is a thin shim. With the **pinned** DevKit installed (`lib/devkit.pin`, kept off PATH in
@@ -32,18 +56,26 @@ as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `
 which the DevKit finds only through `MOVIAN_SDK_ROOT`. `mdev doctor` stays the SDK's; with `--config` it
 is the DevKit's.
 
-Install the DevKit (private repo, no release assets yet; a public release with sha256-checked
-download is future work, after parity and 0.2.0):
+Install the DevKit. A plain `./install.sh` downloads the pinned release asset for your OS/arch
+([movian-devkit](https://github.com/Buksa/movian-devkit) releases; Linux/macOS, amd64/arm64; needs curl or wget),
+checks its sha256 against `lib/devkit.pin`, and only then installs anything. A mismatch, no network or an
+unsupported platform exits 1 and installs nothing, naming the alternatives:
 
 ```
+./install.sh                                       # download + sha256-check the pinned release
 ./install.sh --devkit /abs/path/to/mdev            # a binary of the pinned version
 ./install.sh --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit itself (git archive, not your working tree; needs Go)
+./install.sh --no-devkit                           # do not install or replace a DevKit (an installed one is kept); with none, the skills say it is missing
 ```
 
-A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build) is refused
-before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-97`; tested for an empty
-and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The skills require the DevKit
-(owner decision 2026-12-19); a public release with downloadable assets is a later step.
+A downloaded binary is marked (`devkit/mdev.release`) and `mdev` re-checks its sha256 on every run; a `--devkit` or
+`--devkit-src` binary has another hash and is checked by version only. A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build, bad sha256, failed
+download) is refused before anything is installed: exit 1, shims and libraries untouched. The DevKit is installed
+before the shims, so a DevKit install failure (for example a directory where `devkit/mdev.new` goes) also leaves the
+previous shims; there is no full rollback, and a later failure such as an invalid core path leaves what was already
+installed. `--no-devkit` only skips installing a DevKit: it never removes or replaces one that is already installed.
+Giving the already installed binary to `--devkit` is a no-op. The skills require the
+DevKit (owner decision 2026-12-19).
 
 Status: being charted. See the issue labelled `wayfinder:map`.
 
@@ -58,3 +90,7 @@ tests/check full    # pre-push: secrets in the whole history, agnix, ShellCheck,
 `full` needs `(cd lib/i18n && npm ci)` once. A missing tool or one at another version exits 2;
 the gate never fixes anything. `tests/gate-test.sh` proves each check fails on a bad input.
 `tests/typefloor_selftest.py` is not in the gate: it needs a built Movian core.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

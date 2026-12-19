@@ -408,7 +408,7 @@ def case_installer_records_bin(tmp):
         "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
         "MOVIAN_SDK_CONFIG": str(cfg),
     }
-    subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
     import json
     got = json.loads(cfg.read_text())
@@ -433,7 +433,7 @@ def case_installer_warns_where_it_used_to_be_silent(tmp):
     # A LOGIN shell running the installer: ~/.profile has already put the bindir
     # on this shell's PATH, so the old `case ":$PATH:"` check saw success and
     # said nothing, while every ordinary terminal still failed.
-    r = subprocess.run(["/bin/bash", "-lc", f'"{INSTALLER}"'], env=env,
+    r = subprocess.run(["/bin/bash", "-lc", f'"{INSTALLER}" --no-devkit'], env=env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, timeout=120)
     ok("it warns", "not reachable from every shell that will run mdev" in r.stdout, True)
@@ -452,11 +452,11 @@ def case_printed_fix_actually_works(tmp):
         "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
         "MOVIAN_SDK_CONFIG": str(home / ".config/movian-sdk/config.json"),
     }
-    subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
     ok("unreachable before the fix",
        sh(f'movian_sdk_probe "{bindir}" interactive', home).stdout.strip(), "UNREACHABLE")
-    r = subprocess.run(["/bin/bash", str(INSTALLER), "--fix-path"], env=env,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit", "--fix-path"], env=env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, timeout=120)
     ok("--fix-path succeeds", r.returncode, 0)
@@ -577,7 +577,7 @@ def case_installer_reports_a_failed_merge(tmp):
         "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
         "MOVIAN_SDK_CONFIG": str(cfg),
     }
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=120)
     ok("it warns", "could not record bin" in r.stdout, True)
@@ -642,7 +642,7 @@ def case_bindir_must_be_absolute(tmp):
            "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
            "MOVIAN_SDK_CONFIG": str(home / ".config/movian-sdk/config.json")}
     before = (home / ".bashrc").read_text()
-    r = subprocess.run(["/bin/bash", str(INSTALLER), "--fix-path"], env=env, cwd=workdir,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit", "--fix-path"], env=env, cwd=workdir,
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, timeout=120)
     ok("install.sh exits non-zero", r.returncode != 0, True)
@@ -683,7 +683,7 @@ def case_unwritable_config_does_not_abort_the_installer(tmp):
            "MOVIAN_SDK_BINDIR": str(bindir),
            "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
            "MOVIAN_SDK_CONFIG": str(cfg)}
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=120)
     cfg.chmod(0o644)
@@ -918,7 +918,7 @@ def case_the_installing_shell_is_told_it_cannot_see_mdev(tmp):
            "MOVIAN_SDK_BINDIR": str(bindir),
            "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
            "MOVIAN_SDK_CONFIG": str(home / ".config/movian-sdk/config.json")}
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=180)
     ok("it says this shell will not see it", "This shell will NOT see mdev" in r.stdout, True)
@@ -928,7 +928,7 @@ def case_the_installing_shell_is_told_it_cannot_see_mdev(tmp):
     # And it stays quiet when the bindir IS already on the caller's PATH, so the
     # notice cannot become boilerplate people learn to skip.
     env["PATH"] = f"{bindir}:/usr/bin:/bin"
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=180)
     ok("silent when the shell can already see it",
@@ -975,7 +975,7 @@ def case_advice_matches_what_a_fresh_shell_would_do(tmp):
            "MOVIAN_SDK_BINDIR": str(odd),
            "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
            "MOVIAN_SDK_CONFIG": str(home / ".config/movian-sdk/config.json")}
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=180)
     ok("it says a new terminal will not help", "A new terminal will NOT help" in r.stdout, True)
@@ -1000,7 +1000,7 @@ def case_a_shadowing_mdev_is_not_mistaken_for_success(tmp):
            "MOVIAN_SDK_BINDIR": str(bindir),
            "MOVIAN_SDK_LIBDIR": str(home / ".local/lib/movian-sdk"),
            "MOVIAN_SDK_CONFIG": str(home / ".config/movian-sdk/config.json")}
-    r = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, stdin=subprocess.DEVNULL,
+    r = subprocess.run(["/bin/bash", str(INSTALLER), "--no-devkit"], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        timeout=180)
     ok("it does not claim this shell already sees the shim",

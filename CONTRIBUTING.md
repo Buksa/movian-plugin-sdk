@@ -115,8 +115,10 @@ echoes argv) and a fake core. It checks, for the names it lists (not every
 name, not `viewdoc` or `preview`): which reach the DevKit and which stay on the Python mdev, `--help`
 and unknown names with no DevKit installed, the version pin, the `types` default `--dts`, and
 `install.sh --devkit`/`--devkit-src` (rejections change nothing, a dirty source tree is not built, a failed build leaves no temp dir,
-reinstalling the installed binary works). It does not check argument boundaries or a child's exit code. Bumping the DevKit pin means
-editing `lib/devkit.pin` and rerunning it, then the live loop in the report of that bump.
+reinstalling the installed binary works), and the default download against a local fake release (`MOVIAN_DEVKIT_BASE_URL=file://...`, a copy of the SDK whose pin holds the fake asset's hash): good asset installs, wrong sha256 / missing asset / unsupported platform install nothing, `--no-devkit`. It does not check argument boundaries or a child's exit code. Bumping the DevKit pin: publish the DevKit release first, then in `lib/devkit.pin` set
+`MOVIAN_DEVKIT_PIN_VERSION`, `MOVIAN_DEVKIT_PIN_COMMIT` and one `MOVIAN_DEVKIT_PIN_SHA256_<os>_<arch>` per asset
+(linux/darwin, amd64/arm64) copied from the release's `SHA256SUMS` (verify by downloading the asset and running
+`sha256sum`), rerun the selftest, then do a real `./install.sh` into a scratch HOME and `mdev doctor`.
 
 The fourth checks `lib/i18n/extract.js` (see `lib/i18n/README.md`): one fixture
 case per rule, and [STT for Movian (formerly SmartTwitchTV)](https://github.com/Buksa/movian-plugin-stt) as it was before its English/Russian

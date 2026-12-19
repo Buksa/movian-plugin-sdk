@@ -15,6 +15,12 @@
 #                 this flag nothing outside the SDK's own directories is
 #                 touched, only a warning is printed (movian-plugin-sdk#39).
 #   --unfix-path  remove that block again.
+#   (default)         download the pinned DevKit release asset for this OS/arch (curl or wget),
+#                     check its sha256 against lib/devkit.pin, then install it. Base URL override:
+#                     MOVIAN_DEVKIT_BASE_URL. No network or unsupported platform: the error names
+#                     the two options below.
+#   --no-devkit       do not install or replace a DevKit; an already installed one is kept, and with
+#                     none the skills report the DevKit missing.
 #   --devkit FILE     install an already built Go DevKit `mdev` (must be the pinned
 #                     version in lib/devkit.pin) as the binary the shim runs.
 #   --devkit-src DIR  build it from a movian-devkit checkout at the pinned commit
@@ -33,11 +39,14 @@ core=""
 fixmode=""
 devkit=""
 devkit_src=""
+no_devkit=""
+downloaded=""
 while [ $# -gt 0 ]; do
   arg="$1"; shift
   case "$arg" in
     --devkit)     [ $# -gt 0 ] || { echo "error: --devkit needs a file" >&2; exit 1; }; devkit="$1"; shift ;;
     --devkit-src) [ $# -gt 0 ] || { echo "error: --devkit-src needs a directory" >&2; exit 1; }; devkit_src="$1"; shift ;;
+    --no-devkit)  no_devkit=1 ;;
     --fix-path)   fixmode=apply ;;
     --unfix-path) fixmode=remove ;;
     # Print the header comment, and stop at the first line that is not one.
@@ -69,6 +78,36 @@ bindir="$(movian_sdk_normalise_bindir "$bindir")" || exit 1
 if [ -n "$devkit" ] && [ -n "$devkit_src" ]; then
   echo "error: give --devkit or --devkit-src, not both" >&2; exit 1
 fi
+if [ -n "$no_devkit" ] && { [ -n "$devkit" ] || [ -n "$devkit_src" ]; }; then
+  echo "error: --no-devkit cannot be combined with --devkit or --devkit-src" >&2; exit 1
+fi
+if [ -z "$devkit" ] && [ -z "$devkit_src" ] && [ -z "$no_devkit" ]; then
+  # shellcheck source=lib/devkit.pin
+  . "$here/lib/devkit.pin"
+  MOVIAN_SDK_LIB="$here/lib"
+  . "$here/lib/devkit.sh"
+  hint="  fix: ./install.sh --devkit /abs/path/to/mdev, ./install.sh --devkit-src DIR (needs Go), or ./install.sh --no-devkit"
+  plat="$(devkit_platform)" || { echo "error: no DevKit release for $(uname -s)/$(uname -m)" >&2; echo "$hint" >&2; exit 1; }
+  var="MOVIAN_DEVKIT_PIN_SHA256_${plat//-/_}"; want="${!var:-}"
+  [ -n "$want" ] || { echo "error: lib/devkit.pin has no sha256 for $plat" >&2; echo "$hint" >&2; exit 1; }
+  url="${MOVIAN_DEVKIT_BASE_URL:-https://github.com/Buksa/movian-devkit/releases/download/v$MOVIAN_DEVKIT_PIN_VERSION}/mdev-$plat"
+  # The trap owns exactly this directory, on every exit path.
+  build_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$build_dir"' EXIT
+  echo "Downloading $url"
+  if command -v curl >/dev/null; then curl -fsSL --retry 2 -o "$build_dir/mdev" "$url"
+  elif command -v wget >/dev/null; then wget -q -O "$build_dir/mdev" "$url"
+  else echo "error: neither curl nor wget is installed" >&2; echo "$hint" >&2; exit 1; fi || {
+    echo "error: could not download $url" >&2; echo "$hint" >&2; exit 1; }
+  if [ "$(devkit_sha256 "$build_dir/mdev")" != "$want" ]; then
+    echo "error: sha256 of the downloaded $plat asset does not match lib/devkit.pin; nothing installed" >&2
+    echo "$hint" >&2
+    exit 1
+  fi
+  chmod 755 "$build_dir/mdev"
+  devkit="$build_dir/mdev"
+  downloaded=1
+fi
 if [ -n "$devkit_src" ]; then
   [ -d "$devkit_src" ] || { echo "error: '$devkit_src' is not a directory" >&2; exit 1; }
   command -v go >/dev/null || { echo "error: --devkit-src needs Go on PATH" >&2; exit 1; }
@@ -79,7 +118,6 @@ if [ -n "$devkit_src" ]; then
     echo "  fix: git -C $devkit_src fetch, or point --devkit-src at a checkout that has it" >&2
     exit 1
   fi
-  # The trap owns exactly this directory, on every exit path.
   build_dir="$(mktemp -d)"
   trap 'rm -rf -- "$build_dir"' EXIT
   # Build the pinned commit itself, never the working tree (local edits would install as "pinned").
@@ -122,6 +160,30 @@ install_file() {
 }
 
 echo "Installing Movian SDK shims:"
+# Install the DevKit binary validated above, BEFORE the shims: a DevKit failure then leaves the
+# previous shims alone. It lives off PATH, in $libdir/devkit/, so the shim stays the only mdev.
+# Staged next to the target and renamed: a failure leaves the old one. (Later failures, such as a
+# bad core path, still leave what was installed by then: there is no full rollback.)
+if [ -n "$devkit" ]; then
+  kitdir="$libdir/devkit"
+  mkdir -p "$kitdir" || exit 1
+  if [ "$devkit" -ef "$kitdir/mdev" ]; then
+    echo "  kept $kitdir/mdev (already the installed binary)"
+  else
+    for t in "$kitdir/mdev.new" "$kitdir/mdev"; do
+      if { [ -e "$t" ] || [ -L "$t" ]; } && { [ -L "$t" ] || [ ! -f "$t" ]; }; then
+        echo "error: $t exists and is not a regular file; remove it and rerun" >&2; exit 1
+      fi
+    done
+    install -m 755 "$devkit" "$kitdir/mdev.new" || { echo "error: could not stage $kitdir/mdev.new" >&2; exit 1; }
+    mv -f "$kitdir/mdev.new" "$kitdir/mdev" || { echo "error: could not install $kitdir/mdev" >&2; exit 1; }
+    echo "  installed $kitdir/mdev ($("$kitdir/mdev" --version | head -1))"
+    # Mark the origin: devkit_check re-verifies the sha256 only for a release download. Not touched
+    # when the installed binary itself was given: it keeps whatever origin it had.
+    if [ -n "$downloaded" ]; then : > "$kitdir/mdev.release"; else rm -f "$kitdir/mdev.release"; fi
+  fi
+fi
+
 install_file "$here/lib/locate.sh" "$libdir/locate.sh"
 install_file "$here/lib/reachable.sh" "$libdir/reachable.sh"
 install_file "$here/lib/devkit.sh" "$libdir/devkit.sh"
@@ -130,18 +192,6 @@ install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
-
-# Install the DevKit binary validated above. It lives off PATH, in $libdir/devkit/, so the shim
-# stays the only mdev. Staged next to the target and renamed: a failure leaves the old one.
-if [ -n "$devkit" ]; then
-  mkdir -p "$libdir/devkit"
-  if [ "$devkit" -ef "$libdir/devkit/mdev" ]; then
-    echo "  kept $libdir/devkit/mdev (already the installed binary)"
-  else
-    install -m 755 "$devkit" "$libdir/devkit/mdev.new" && mv -f "$libdir/devkit/mdev.new" "$libdir/devkit/mdev"
-    echo "  installed $libdir/devkit/mdev ($("$libdir/devkit/mdev" --version | head -1))"
-  fi
-fi
 
 if [ -n "$core" ]; then
   case "$core" in
