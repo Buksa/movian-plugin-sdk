@@ -174,8 +174,10 @@ Full schema and worked examples: `$(mdev core)/support/devtools/viewpreview/`
 `fixtures/directory-nodes.json` (12 items) and `views/demo-list.view`, the target
 view that consumes both.
 
-**A broken preview is never a silent black screen.** A missing view, a missing
-fixture, malformed fixture JSON, or any exception applying it is caught: the page
+**A broken preview is never a silent black screen.** Two kinds of error. `mdev` checks the
+input paths itself before opening the route: a missing view or fixture, or one outside the
+session's `-p` dirs, fails with `mdev: ...` on stderr and exit 1, and **no helper page is
+opened**. Past that, malformed fixture JSON or any exception applying it is caught: the page
 switches to the preview plugin's own `error.view`, the message appears on screen
 in `page.metadata.viewpreviewError` **and** in the log as
 `viewpreview: ERROR: <message>`. A GLW parse error in the target view cannot be
