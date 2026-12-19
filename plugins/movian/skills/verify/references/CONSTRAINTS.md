@@ -8,21 +8,22 @@ launching or interpreting Movian plugin smokes.
 - Do not launch Movian from the plugin directory with an absolute binary
   path. Launch from the Movian checkout root (`mdev` already does this); the
   cwd affects `dataroot://` GLW skin/shader resolution.
-- `mdev run`/`mdev preview` coexist by default with a manual or foreign
-  Movian instance (isolated profile + dynamic port — see the `movian:run`
-  skill's coexistence guard, issue #94): they print a one-line warning
-  naming the foreign pid(s) and proceed, and never signal a pid they don't
-  own. Exit code 2 is reserved for a same-`--name` collision or a same-dir
-  collision (a live pid using *this* instance's own `--persistent` path that
-  `state.json` can't confirm as owned) — not for a foreign instance merely
-  existing. If you launch the binary directly instead of via `mdev`, still
+- `mdev run --name N` coexists with a manual or foreign Movian instance
+  (isolated profile + its own free port, `mdev session --name N`) and never
+  signals a pid it did not launch (DevKit README, "Session security"). A
+  same-`--name` collision is refused (`named session already running or
+  starting`, run on dev.8); there is no `--force`. The Python mdev's
+  one-line foreign-pid warning and exit code 2 for a same-dir collision are
+  `mdev py` behaviour (issue #94). If you launch the binary directly instead of via `mdev`, still
   use the basename-anchored check (`pgrep -fa movian`, then keep only lines
   where an argv token's basename is exactly `movian`) rather than a bare
   `pgrep -f movian`, which also matches unrelated processes whose *path*
   merely contains the substring "movian" — and never signal a pid you did
   not start yourself.
-- Do not hardcode `42000`. Parse `http-server: Listening on port ...` from
-  the current log every run (`mdev` does this for you).
+- Do not hardcode `42000`. Read the port from `mdev session --name N` every
+  run (`port:0` means not known yet), or parse `http-server: Listening on port
+  ...` from the current log. A second session gets a different port (dev.5
+  live report: 42000 and 44663).
 - Do not use `--no-ui` for HTTP prop navigation smokes. Keep it for
   command-line URL or GDB smokes where the URL is passed as argv.
 
@@ -55,8 +56,8 @@ launching or interpreting Movian plugin smokes.
   requests.
 - Do not classify screenshot failure as route failure unless screenshot
   capture is an explicit acceptance criterion.
-- Do not trust a clean `mdev reload`/`mdev preview` exit code as full proof
-  for a `.view` change — see the reload false-green note in
+- Do not trust a clean plain `mdev reload`/`mdev preview` exit code as full
+  proof for a `.view` change (`reload --js` verifies each plugin in the log) — see the reload false-green note in
   `movian:verify` (tracked as #92).
 
 ## Shell And Git Hygiene
@@ -65,7 +66,7 @@ launching or interpreting Movian plugin smokes.
   heavy quoting; write a small script file instead when quoting gets
   fragile.
 - Do not let broad process-cleanup commands kill unrelated Movian instances.
-  Track the test PID (or `mdev`'s own `--name`) and clean up only that PID.
+  Track the test PID (or `mdev`'s own `--name`: `mdev stop --name N`) and clean up only that session.
 - Watch the repo's `.gitignore` `core*` pattern (`.gitignore:11`): it
   silently un-tracks any file named `core.py`/`core.sh`/etc. anywhere in the
   tree, not just build-time core dumps. Avoid a `core` prefix for any smoke
@@ -80,7 +81,7 @@ log line after startup, `EVENT_OPENURL` accepted and never dispatched, so
 the page never changed. This mimics "route open silently ignored".
 Signature: log mtime frozen at startup while HTTP still answers.
 Mitigation: don't reuse long-idle instances for event-driven checks —
-`mdev stop` + fresh `mdev run`; treat "open returns 200 but navigator
+`mdev stop --name N` + fresh `mdev run --name N` (`run --name` now returns `ready_verified:true` only once the UI takes navigation, which catches the fresh-launch case below); treat "open returns 200 but navigator
 never logs `Opening <url>`" as an instance-health failure, not a route
 bug.
 
@@ -115,7 +116,9 @@ variables. What is actually known about the wedge:
   `mdev smoke run health --name <that-instance>`
   -- with the SAME `--name` you just launched, otherwise you probe a
   different process than the one you are about to trust --
-  before trusting event-driven results. It requires BOTH the startup
-  `navigator ... Opening` trace and `/api/screenshot/raw` returning 200/PNG.
-  Exit 2 means `mdev stop` + relaunch (env tweaks are cargo cult); if the
+  before trusting event-driven results. The DevKit's `health` is "startup
+  navigation and a live PNG screenshot" (`mdev smoke list`, run); the Python
+  one required BOTH the startup `navigator ... Opening` trace and
+  `/api/screenshot/raw` returning 200/PNG.
+  Exit 2 means `mdev stop --name N` + relaunch (env tweaks are cargo cult); if the
   health smoke still fails, report the stand as degraded instead of looping.

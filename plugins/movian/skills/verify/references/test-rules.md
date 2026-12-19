@@ -16,18 +16,19 @@ Use the smallest flow that can prove the change.
 
 ## Launch
 
-Use `mdev run [start_url] -p <plugin-dir>` (see the `movian:run` skill) for
+Use `mdev run --name N -p <plugin-dir> [start_url]` (see the `movian:run` skill) for
 ordinary plugin smoke runs. It launches with `-d --disable-upgrades
---persistent ... --cache ...` from the repo root and parses the real HTTP
-port out of the log for you.
+--persistent ... --cache ...` from the core checkout root
+(`runtime_session_unix.go:333`; `/proc/PID/cmdline` and cwd of a run) and
+`mdev session --name N` reports the real HTTP port.
 
 `-d` is maximum trace output in this tree: stdout includes normal debug lines
 plus navigation/tuning trace (`|N|` and `|T|`). Add `--libav-log` only for
 playback, HLS, probe, or FFmpeg-specific failures — it adds noise without
 improving the pass/fail signal for ordinary route/`.view` smokes.
 
-Use `--debug-glw` (raw `movian` flag; not yet wired into `mdev run` — add it
-via a fallback launch if needed) for focus/action/event-map diagnosis. For
+Use `--debug-glw` (raw `movian` flag; not an `mdev run` flag in either the DevKit
+(`mdev run -h`) or the Python mdev — add it via a fallback launch if needed) for focus/action/event-map diagnosis. For
 layout boxes or widget-local texture/text diagnostics, temporarily add `.view`
 attribute `debug: true` to the specific widget instead — see
 `debug-flags.md` and `movian:view`.
@@ -42,8 +43,8 @@ Do not keep repeating the same failing smoke run. If Movian exits nonzero,
 segfaults, aborts, hangs before the HTTP server is ready, or the log points to
 a native crash without a useful stack:
 
-- save the exact command, isolated profile/cache path (`mdev` already gives
-  you this under `/tmp/mdev/<name>/`), log tail, screenshot if available, and
+- save the exact command, isolated profile/cache path (`mdev session --name N`
+  gives the profile and log; the cache sits beside the profile), log tail, screenshot if available, and
   exit status;
 - build/use a separate `build.debug-gdb` profile from `debug-flags.md`;
 - rerun under gdb and capture `bt full`, `info threads`, and `thread apply all
@@ -59,7 +60,7 @@ loop and fix the plugin or `.view` first.
 
 A route smoke passes when:
 
-- `/api/open` reaches the expected plugin route (`mdev open` verifies this);
+- `/api/open` reaches the expected plugin route (`mdev open --name N` verifies this: it exits 1 if the page did not settle);
 - `global/navigators/current/currentpage/model/loading` is `0` **or**
   void/absent — some routes (e.g. any static `page:*` URL) never create this prop;
   see this skill's SKILL.md page-ready section;
@@ -82,15 +83,15 @@ these states separate (full detail in `media-playback-smoke.md`):
 - `routed`: Movian accepts the URL and dispatches it to the expected backend.
 - `probed`: the demuxer reports container and stream metadata.
 - `decoded`: audio/video codecs are created and packets continue after start.
-- `rendered`: `/api/screenshot/raw` (`mdev shot`) shows the expected moving
+- `rendered`: `/api/screenshot/raw` (`mdev shot --name N`) shows the expected moving
   video frame, or the media props prove an audio-only stream is active.
 
 For video playback, logs alone are not enough — capture a screenshot and
 inspect it. When the protocol has a standalone command-line probe, run that
 before Movian to separate server/input failures from Movian failures.
 
-Store media artifacts under `/tmp/movian-*-smoke/` (or the `mdev` instance's
-own `/tmp/mdev/<name>/` state, when using `mdev`): exact command/summary,
+Store media artifacts under `/tmp/movian-*-smoke/` (or the session directory from
+`mdev session --name N`, when using `mdev`): exact command/summary,
 Movian log, server/publisher/probe logs, prop snapshot, screenshot.
 
 ## Prop API Rules
@@ -103,11 +104,11 @@ global/navigators/current/currentpage/model/loading
 global/navigators/current/currentpage/model/nodes/*N/...
 ```
 
-(`mdev props global/navigators/current/currentpage --depth 2` for a quick
-pretty-printed subtree.)
+(`mdev props --name N --depth 2 global/navigators/current/currentpage` for a quick
+JSON subtree.)
 
 Open normal rows by reading `nodes/*N/url` and calling
-`GET /api/open?url=<url>` (`mdev open <url>`).
+`GET /api/open?url=<url>` (`mdev open --name N <url>`).
 
 Activate action rows and popups with POST body parameters:
 
@@ -218,8 +219,8 @@ real X11 keypresses as the fallback input path
 
 For `.view` changes:
 
-- capture before/after screenshots (`mdev shot`, or `mdev reload --shot` /
-  `mdev preview --shot` — see `movian:view`);
+- capture before/after screenshots (`mdev shot --name N --out PATH`, or `mdev preview --shot --out PATH` /
+  `mdev watch --shot --out PATH` — see `movian:view`; the DevKit's `reload` has no `--shot`);
 - inspect the image, not just logs;
 - check that text and images do not overlap;
 - check that artwork sources are concrete Movian-supported images;
@@ -236,8 +237,8 @@ only the final state — see `glw-pointer-touch-smoke.md` for the full matrix.
 If waiting exceeds 120 seconds:
 
 1. Save current URL, page type, title, loading, node count, popups.
-2. Save a screenshot (`mdev shot`).
-3. Save last 120-200 log lines (`mdev log --tail 200`).
+2. Save a screenshot (`mdev shot --name N`).
+3. Save last 120-200 log lines (`mdev log --name N --tail 200`).
 4. Ask the user to perform one exact action.
 5. Keep observing with the same artifact capture.
 

@@ -44,7 +44,9 @@ built-in skin — so everything here applies whether the file lives in your plug
 or in the core's `glwskins/`.
 
 All commands work from your plugin repo; `mdev` resolves the core itself. Where
-a path into the core checkout is needed, `$(mdev core)` supplies it.
+a path into the core checkout is needed, `$(mdev core)` supplies it. Command syntax
+is the DevKit's (`movian:run`): every attached command takes `--name SESSION`, and
+flags go **before** the path or URL.
 
 ## The DSL reference set
 
@@ -72,9 +74,10 @@ reading `gone-from-source` as a doc bug — a stale artifact looks the same.
 ## The edit/reload loop
 
 ```
-mdev run -p .            # once, if not already running
-mdev reload [--shot]     # after each edit
-mdev watch --shot        # or auto-reload on every save
+mdev run --name dev -p .                          # once, if not already running
+mdev reload --name dev                            # after each edit
+mdev shot   --name dev --out /abs/new-path.png    # reload has no --shot in the DevKit
+mdev watch  --name dev --dir . --shot --out /abs/watch.png   # or auto-reload on every save
 ```
 
 `reload`/`watch` send the `ReloadUI` action (handled at `src/ui/glw/glw.c:2522`),
@@ -87,35 +90,51 @@ launch's view loading.
 
 ### Known false green
 
-`reload` and `preview` only grep for GLW **parser/preprocessor** errors, plus (for
-preview) the preview plugin's own error line. A `.view` **lexer** error — an
-unterminated string literal — or a failure to open the target file matches
-neither pattern: the command exits 0 and reports a clean reload while the view
-did not load.
+Plain `reload` reports `"evidence":"observed fresh log for GLW errors (ReloadUI emits
+no per-plugin results)"` — it looks for `GLW [ERROR]: View error` and `Error FILE:LINE:`
+lines (`runtime_reload.go:24`); `preview` adds the helper's own error line
+(`runtime_views.go:195`). The Python mdev's same check missed a `.view` **lexer**
+error (an unterminated string literal) and a failure to open the target file: it
+exited 0 while the view did not load. The DevKit's patterns were **not** tried against
+those two cases, so keep the rule:
 
-So: never treat a green reload as full proof for a change that could fail at
-lexer level or on a path typo. Follow with `mdev log --tail 40` or a screenshot,
-and look for any `GLW` line near the reload.
+never treat a green reload as full proof for a change that could fail at
+lexer level or on a path typo. Follow with `mdev log --name dev --tail 40` or a
+screenshot, and look for any `GLW` line near the reload.
 
 ## Reloading plugin JS is a different command
 
-`mdev reload` and `mdev watch` are **views-only** — they never reload a dev
-plugin's JS. For `.js` changes use `--js`, which sends `ReloadData`: it
+Without `--js`, `mdev reload` and `mdev watch` are **views-only** — they never reload a
+dev plugin's JS. For `.js` changes use `--js`, which sends `ReloadData`: it
 force-reloads every `-p` plugin's ECMAScript **and** reopens the current page as
-a side effect, so page state does not survive. See `movian:run` before trusting
-its exit code.
+a side effect, so page state does not survive. Unlike the view reload it checks the
+log per plugin and exits 1 unless each says `reloaded` (`movian:run`, "Reloading
+without restarting"; a JS syntax error gave `failed` + exit 1 in the live check).
 
 ## Isolated single-view preview
 
 ```
-mdev preview <file.view> [--fixture <fixture.json>] [--shot]
-
-# e.g. from the plugin repo root:
-mdev preview views/episodes.view --fixture fixtures/episodes.json --shot
+mdev run --name preview -p "$(mdev core)/support/devtools/viewpreview"   # once; the helper plugin
+mdev preview --name preview [--fixture <fixture.json>] [--shot --out /abs/new.png] <file.view>
 ```
 
-Renders one view with no navbar, sidebar or directory chrome around it, through
-a `page.type = "raw"` page whose `metadata.glwview` points straight at your file.
+`preview` attaches to a running session; it does not start one, and the session needs
+the `viewpreview` helper plugin (README, "Preview still requires the helper plugin and
+respects its file ACL"). Flags go before the view path. Renders one view with no
+navbar, sidebar or directory chrome around it, through a `page.type = "raw"` page
+whose `metadata.glwview` points straight at your file.
+
+**Limit: the DevKit preview only reads views inside the helper's file ACL.** A view
+under your plugin repo was refused in the live check: `viewpreview: ERROR: view file
+not found or unreadable: file:///.../views/demo-list.view; use an existing, readable file
+inside the viewpreview helper's allowed area (Movian's file ACL remains in force)`
+(`runtime_views.go:195`), even with the plugin loaded via `-p .`. The core's own
+`support/devtools/viewpreview/views/demo-list.view` with its
+`fixtures/directory-nodes.json` rendered fine (12 rows, screenshot inspected). The
+Python mdev passed `--bypass-ecmascript-acl` to get around this
+(`mdevlib/cli.py:129`); the DevKit does not. To preview a plugin's own view use
+`mdev py preview <view> [--fixture f] [--shot]` (a separate Python session under
+`/tmp/mdev/preview`; not run here), or iterate through the real route with `run -p .` + `reload`.
 
 **The fixture is JSON, not a view.** It supplies the page model your view binds
 against, so you can iterate on markup without a live data source. Fixtures belong
@@ -153,23 +172,12 @@ switches to the preview plugin's own `error.view`, the message appears on screen
 in `page.metadata.viewpreviewError` **and** in the log as
 `viewpreview: ERROR: <message>`. A GLW parse error in the target view cannot be
 caught in JS, but is logged as `GLW [ERROR]: Error <file>:<line>: <message>`.
-`mdev preview` greps for both patterns and **exits 1** if either appears.
+`mdev preview` looks in the fresh log for the helper's `viewpreview: ERROR:` line and for a
+`GLW [ERROR]` line that names your view file, and **exits 1** with `mdev: preview error: <line>`
+on stderr if either appears (`runtime_views.go:192-195`; exit 1 in the ACL refusal above, run).
 
 Worth restating:
 
-- **Relative paths work, but only because the shim fixes them.** The core's
-  `mdev preview` and `mdev watch --dir` absolutise a relative path against the
-  *core checkout* rather than your cwd (`resolve_repo_path`,
-  `mdevlib/cli.py:452-458`) — the one place in the harness that does, since `-p`
-  and `--skin` both use the caller's cwd. From a plugin repo that would aim
-  `mdev preview views/x.view` at `<core>/views/x.view`. The `mdev` shim rewrites
-  such an argument to an absolute path when it exists relative to your cwd, and
-  leaves it alone otherwise, so the core's own fallback still applies. If you
-  invoke the core's `mdev` directly instead of the shim, pass absolute paths.
-- The preview instance always launches with `--bypass-ecmascript-acl`. Without it
-  the ECMAScript file ACL (`filename_is_allowed()`, `src/ecmascript/es_fs.c:91`)
-  confines the preview plugin's reads to its own directory, and it must read your
-  fixture and view from anywhere. Required, not a convenience.
 - Target views must bind through `$self.model.*` / `$self.args.*`, **not**
   `$page.*`. Some third-party plugin views use `$page.*` by convention, but it
   has no scope root in this core (`src/ui/glw/glw_scope.c:54-61`,
@@ -177,9 +185,11 @@ Worth restating:
 - Views can be referenced by a plain absolute filesystem path — no scheme prefix
   or symlink needed (`fa_resolve_proto`, `src/fileaccess/fileaccess.c:99-113`: no
   `scheme://` means "assume a plain file").
-- Reusing an already-running instance that was not started with the preview
-  plugin will fail to resolve the preview route. Use a dedicated `--name`, or
-  `mdev stop --name preview` first.
+- A session that was not started with the preview plugin cannot resolve the preview
+  route. Use a dedicated `--name`, or `mdev stop --name preview` and start it again.
+- Relative view paths resolve against **your cwd** in the DevKit (the error above
+  shows the cwd-absolutised path); the Python mdev's core-relative resolution
+  (`mdevlib/cli.py:452-458`) and the shim's `absolutise` workaround apply to `mdev py` only.
 
 ## Mockup → view
 
@@ -201,8 +211,9 @@ rounds on the pilot page; follow it in order.
    `"$(mdev core)"/build.debug/movian-analyze --check <view>` — instant, catches
    parse errors without touching the instance. Macro note: GLW `#define` bodies
    must be `{ ... }` blocks; expression-shaped macros do not parse.
-4. **Render and screenshot:** `mdev preview <view> --fixture <json> --shot`, then
-   iterate with `mdev reload --name preview` + `mdev shot --name preview`. If the
+4. **Render and screenshot:** `mdev preview --name preview --fixture <json> --shot --out /abs/new.png <view>`
+   (the view must be inside the helper's ACL — see the limit above; otherwise `mdev py preview`), then
+   iterate with `mdev reload --name preview` + `mdev shot --name preview --out /abs/next.png`. If the
    page never opens or the screenshot endpoint times out, the instance is wedged
    — `mdev stop --name preview` and relaunch (see
    `movian:verify` → `references/CONSTRAINTS.md`).
@@ -252,20 +263,21 @@ runtime-verified log examples. Two documented limits:
 - it does **not** make the visual list cursor appear. The row highlight needs real
   GLW keyboard mode, which `/api/input/action/<Action>` does not enable because
   those events are not keypresses. A screenshot that must show the cursor needs a
-  real X11 keypress, via the core's `mdevlib/x11_keypress.py`.
+  real X11 keypress — `mdev x11 key --display :N <Key>` (DevKit, needs `xdotool`) or the core's
+  `mdevlib/x11_keypress.py` under `mdev py`.
 
 ## Skin overrides
 
-`mdev run --skin <dir>` (core flag, parsed at `src/main.c:733-735`) points GLW at
+`mdev run --name N --skin <dir>` (core flag, parsed at `src/main.c:733-735`) points GLW at
 an alternate skin directory instead of the default. Iterate on a copy rather than the tracked tree:
 
 ```
 cp -r "$(mdev core)/glwskins/flat" /tmp/skin-experiment
 mdev run --name skin-test --skin /tmp/skin-experiment
-mdev watch --name skin-test --dir /tmp/skin-experiment --shot
+mdev watch --name skin-test --dir /tmp/skin-experiment --shot --out /tmp/skin-watch.png
 ```
 
-Pass `--dir` an absolute path — see the preview caveat above.
+`--dir` defaults to `.` and resolves against your cwd in the DevKit (`mdev watch -h`); an absolute path is safest. (`--skin` was not run on dev.8; it is in `mdev run -h`.)
 
 ## Views from another fork may use builtins this core lacks
 

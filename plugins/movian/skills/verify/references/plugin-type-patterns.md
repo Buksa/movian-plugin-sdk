@@ -22,24 +22,28 @@ before calling a red run a plugin bug.
 
 **Test patterns**:
 - **Catalog load**: Open start page → verify `model.items` populated, `metadata.title` present
-- **Pagination/infinite scroll**: Scroll to bottom → `mdev props` shows new items appended
+- **Pagination/infinite scroll**: Scroll to bottom → `mdev props --name dev` shows new items appended
 - **Search**: Open `plugin:search?query=X` → verify results, check error log for API failures
-- **Playback**: Open item → `mdev open 'plugin:play:<id>'` → check `log --errors` for player init
+- **Playback**: Open item → `mdev open --name dev 'plugin:play:<id>'` → check `mdev log --name dev --errors` for player init
 - **Artwork loading**: Screenshot → verify images render (no broken placeholders)
 
 ```sh
 # Media plugin smoke
-mdev stop 2>/dev/null
-mdev run -p /path/to/plugin --force
+mdev stop --name dev 2>/dev/null
+mdev run --name dev -p /path/to/plugin
 mdev smoke run health --name dev         # gate: never trust a wedged instance
-mdev log --errors
-mdev open 'plugin:start' --timeout 15
-mdev log --errors
-mdev open 'plugin:search?query=test' --timeout 15
-mdev log --errors
-mdev shot --out /tmp/plugin-media.png
-mdev stop
+mdev log --name dev --errors
+mdev open --name dev --timeout 15s 'plugin:start'
+mdev log --name dev --errors
+mdev open --name dev --timeout 15s 'plugin:search?query=test'
+mdev log --name dev --errors
+rm -f /tmp/plugin-media.png; mdev shot --name dev --out /tmp/plugin-media.png
+mdev stop --name dev
 ```
+
+The recipes below use the DevKit syntax (`movian:run`): every command carries `--name dev`, flags
+go before the URL, `shot --out` needs a path that does not exist yet (hence `rm -f`),
+and `mdev log --errors` **exits 1 when it matches**, so do not run these under `set -e`.
 
 **Common failures**: API schema changes, auth token expiry, geo-blocking, rate limits, malformed metadata.
 
@@ -59,22 +63,22 @@ mdev stop
 
 ```sh
 # SMB2 protocol test (requires running Samba/server)
-mdev stop 2>/dev/null
-mdev run -p /path/to/smb2-plugin --force
+mdev stop --name dev 2>/dev/null
+mdev run --name dev -p /path/to/smb2-plugin
 mdev smoke run health --name dev         # gate: never trust a wedged instance
-mdev log --errors
+mdev log --name dev --errors
 # Browse share
-mdev open 'smb://server/share' --timeout 15
-mdev log --errors
+mdev open --name dev --timeout 15s 'smb://server/share'
+mdev log --name dev --errors
 # Play a file
-mdev open 'smb://server/share/video.mkv' --timeout 30
-mdev log --errors
-mdev props global/media/current --depth 2   # wait on the props, not the clock
-mdev shot --out /tmp/smb2-playback.png
-mdev stop
+mdev open --name dev --timeout 30s 'smb://server/share/video.mkv'
+mdev log --name dev --errors
+mdev props --name dev --depth 2 global/media/current   # wait on the props, not the clock
+rm -f /tmp/smb2-playback.png; mdev shot --name dev --out /tmp/smb2-playback.png
+mdev stop --name dev
 ```
 
-**Critical**: Protocol plugins **must** be tested with a persistent UI-backed Movian (`mdev run`, never `--no-ui`; see `CONSTRAINTS.md`). One-shot `smbclient` proves nothing about idle/keepalive paths.
+**Critical**: Protocol plugins **must** be tested with a persistent UI-backed Movian (`mdev run --name N`, never `--no-ui`; see `CONSTRAINTS.md`). One-shot `smbclient` proves nothing about idle/keepalive paths.
 
 **Common failures**: Signing negotiation, dialect mismatch, keepalive timeout, credential handling, large file offsets, Unicode normalization.
 
@@ -87,26 +91,30 @@ mdev stop
 **Test patterns**:
 - **View rendering**: Open each modified route → screenshot → compare to baseline
 - **Focus/navigation**: drive input, then screenshot — see the input caveat below
-- **Skin variants**: Test with each skin (`mdev run --skin DIR`)
+- **Skin variants**: Test with each skin (`mdev run --name dev --skin DIR`)
 - **Animation/transition**: Screenshot mid-transition (hard) or verify final state
 
 ```sh
 # Skin/view test
-mdev stop 2>/dev/null
-mdev run -p /path/to/skin-plugin --force --skin /path/to/skin
+mdev stop --name dev 2>/dev/null
+mdev run --name dev -p /path/to/skin-plugin --skin /path/to/skin
 mdev smoke run health --name dev         # gate: never trust a wedged instance
-mdev open 'skin:home' --timeout 10
-mdev shot --out /tmp/skin-default.png
-mdev log --errors
+mdev open --name dev --timeout 10s 'skin:home'
+rm -f /tmp/skin-default.png; mdev shot --name dev --out /tmp/skin-default.png
+mdev log --name dev --errors
 # Drive focus (see caveat) then capture
-python3 "$(mdev core)/support/devtools/mdevlib/x11_keypress.py" Down Down Activate
-mdev shot --out /tmp/skin-focused.png
-mdev stop
+mdev x11 key --display "${DISPLAY:?}" Down Down Activate   # real X11 keypresses (needs xdotool)
+rm -f /tmp/skin-focused.png; mdev shot --name dev --out /tmp/skin-focused.png
+mdev stop --name dev
 ```
 
-**Input caveat.** `mdev` has no `input` subcommand — actions go over HTTP
-(`/api/input/action/<Name>`, names from `src/event.c`) or as real X11 keypresses
-via `mdevlib/x11_keypress.py`. The two are not interchangeable: synthetic
+**Input caveat.** `mdev key --name N <Action>` sends an action over HTTP
+(`/api/input/action/<Name>`, names from `src/event.c`) and reports
+`"verified_delivery":false`; `mdev x11 key --display :N <Key>` sends real X11
+keypresses through `xdotool` and reports `"application_effect_verified":false`
+(both run on dev.8). The core's `mdevlib/x11_keypress.py` is the Python-era equivalent
+(`mdev py` territory). Whether `x11 key` sets the keypress flag that `isFocused()`
+needs was not tested; the Python one did. The two are not interchangeable: synthetic
 `/api/input/action/...` calls do not set the keypress flag, so `isFocused()` and
 the visible list cursor stay false. **For any smoke about visible focus, use X11
 keypresses** (`CONSTRAINTS.md`, and the `isFocused` row in `movian:view`'s
@@ -130,16 +138,16 @@ keypresses** (`CONSTRAINTS.md`, and the `isFocused` row in `movian:view`'s
 
 ```sh
 # Metadata plugin test
-mdev stop 2>/dev/null
-mdev run -p /path/to/metadata-plugin --force
+mdev stop --name dev 2>/dev/null
+mdev run --name dev -p /path/to/metadata-plugin
 mdev smoke run health --name dev         # gate: never trust a wedged instance
-mdev open 'plugin:start' --timeout 15
-mdev log --errors
+mdev open --name dev --timeout 15s 'plugin:start'
+mdev log --name dev --errors
 # Open item with known metadata
-mdev open 'plugin:movie:tt1234567' --timeout 15
-mdev props global/navigators/current/currentpage/model --depth 3
-mdev log --errors
-mdev stop
+mdev open --name dev --timeout 15s 'plugin:movie:tt1234567'
+mdev props --name dev --depth 3 global/navigators/current/currentpage/model
+mdev log --name dev --errors
+mdev stop --name dev
 ```
 
 **Common failures**: API key rotation, schema changes, missing fallbacks, timeout handling.
@@ -162,7 +170,7 @@ interpreter, so the usual native concerns — symbol resolution, ABI drift,
   `ENABLE_VMIR`. Confirm `CONFIG_VMIR=yes` in the core's `build.debug/config.mak` before
   reading a load failure as a plugin bug — an unsupported core does not even
   reach the `bitcode` branch, so the plugin looks inert with no error naming VMIR.
-- **Load test**: `mdev run` → `mdev log --errors`. A failure here is reported
+- **Load test**: `mdev run --name dev` → `mdev log --name dev --errors`. A failure here is reported
   through the plugin loader's error buffer, so it names the control file or the
   missing `file` element rather than a linker message.
 - **Sandbox sizing**: the VM's memory and stack are fixed at load. Exhausting
@@ -175,13 +183,13 @@ interpreter, so the usual native concerns — symbol resolution, ABI drift,
 ```sh
 # Bitcode plugin smoke
 grep -n CONFIG_VMIR "$(mdev core)/build.debug/config.mak"   # must be yes
-mdev stop 2>/dev/null
-mdev run -p /path/to/bitcode-plugin --force
+mdev stop --name dev 2>/dev/null
+mdev run --name dev -p /path/to/bitcode-plugin
 mdev smoke run health --name dev         # gate: never trust a wedged instance
-mdev log --errors
-mdev open 'plugin:start' --timeout 15
-mdev log --errors
-mdev stop
+mdev log --name dev --errors
+mdev open --name dev --timeout 15s 'plugin:start'
+mdev log --name dev --errors
+mdev stop --name dev
 ```
 
 **Common failures**: core built without VMIR, missing or misnamed `file` in the

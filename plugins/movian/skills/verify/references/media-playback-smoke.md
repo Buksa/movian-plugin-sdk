@@ -14,12 +14,11 @@ RTMP-family, screenshot, audio, or video smoke tests.
 3. Probe the input outside Movian when possible. Direct FFmpeg probes are
    useful for distinguishing server/input failure from Movian playback
    failure.
-4. Launch Movian with an isolated profile and cache (`mdev run`, see
-   `movian:run`), then read the actual HTTP port from
-   `http-server: Listening on port` (`mdev` parses this for you).
-5. Open the media through the same path a user would use (`mdev open`), then
-   collect props, log anchors, and a screenshot (`mdev shot`) for video.
-6. Stop only the test-owned instance (`mdev stop`) and confirm no test
+4. Launch Movian with an isolated profile and cache (`mdev run --name N`, see
+   `movian:run`), then read the actual HTTP port with `mdev session --name N`.
+5. Open the media through the same path a user would use (`mdev open --name N URL`), then
+   collect props, log anchors, and a screenshot (`mdev shot --name N`) for video.
+6. Stop only the test-owned instance (`mdev stop --name N`) and confirm no test
    Movian or publisher process remains.
 
 ## Evidence Levels
@@ -72,8 +71,8 @@ passed. Leave proof gaps explicit in issue/PR notes.
 ## Artifact Pattern
 
 Use predictable directories and keep enough data for handoff. When using
-`mdev`, its own `/tmp/mdev/<name>/` state (log, shots) already covers most of
-this — add a sibling directory for probe/server-side artifacts:
+`mdev`, the session directory (`mdev session --name N`: `log`, `profile`; named
+shots land beside the log) already covers most of this — add a sibling directory for probe/server-side artifacts:
 
 ```text
 /tmp/movian-<feature>-smoke/
@@ -83,8 +82,8 @@ this — add a sibling directory for probe/server-side artifacts:
   props.json
 ```
 
-(`movian.log` and `screenshot.png` come from `/tmp/mdev/<name>/movian.log`
-and `mdev shot`'s output path.)
+(`movian.log` is the `log` path from `mdev session --name N`, `screenshot.png`
+the `--out` you gave `mdev shot`.)
 
 For video, inspect the screenshot. For audio-only streams, collect media
 props and log anchors proving active playback. If sound continues after a

@@ -113,7 +113,7 @@ app, so check syntax level before blaming logic.
 ## Type checking a plugin
 
 ```
-mdev types                    # symlink the bundle into ./types/
+mdev types                    # symlink the bundle into ./types/ (the DevKit resolves the core's .d.ts itself)
 echo 'types/movian-api.d.ts' >> .gitignore
 ```
 
@@ -154,6 +154,8 @@ green run against it means nothing. Read which core you are on
 (`mdev doctor` prints the branch and how far behind), then regenerate or repoint.
 `mdev doctor` runs the same check. `--no-verify` skips it; there is deliberately
 no quiet fallback, because "could not check" must not read like "checked, fine".
+Without `tsc` the DevKit's `mdev types` prints `typefloor: UNVERIFIED` and exits 2 (run,
+dev.8; flags `--copy --out --no-verify --dts`, `mdev types -h`) — that is "not checked", not a pass.
 
 **Three limits worth knowing before you trust a result:**
 

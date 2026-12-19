@@ -70,8 +70,10 @@ widget(container_y, {
 ```
 
 ```
-mdev preview support/devtools/viewpreview/views/demo-list.view \
-    --fixture support/devtools/viewpreview/fixtures/directory-nodes.json --shot
+V="$(mdev core)/support/devtools/viewpreview"
+mdev preview --name preview --fixture "$V/fixtures/directory-nodes.json" \
+    --shot --out /tmp/demo-list.png "$V/views/demo-list.view"
+# needs: mdev run --name preview -p "$V"   (run on dev.8: PNG with the 12 rows Alpha..Lima)
 ```
 
 Why `$self.model.*` and not `$page.*`/`$args.*`: the `loader` that
@@ -196,11 +198,11 @@ widget(container_z, {
 `glw.c:2500-2501`): `isNavFocused()` only reads true when the widget has
 real GLW keyboard focus **and** the UI is in keyboard-navigation mode,
 which only an actual `EVENT_KEYPRESS`-flagged input event turns on.
-Driving the UI via `/api/input/action/<Action>` (what `mdev` does) will
+Driving the UI via `/api/input/action/<Action>` (what `mdev key` does) will
 not visibly highlight the row — those are synthetic action deliveries,
 not keypresses. A screenshot that must show the highlight needs a real
-X11 keypress (`support/devtools/mdevlib/x11_keypress.py`), per this
-skill's own `--debug-glw` section.
+X11 keypress (`mdev x11 key --display :N <Key>`, or the Python
+`support/devtools/mdevlib/x11_keypress.py`), per this skill's own `--debug-glw` section.
 
 ## Loader / include composition
 
@@ -369,7 +371,7 @@ window" map is inert unless the log window is actually open.
 - **`trace(prefix, value)`** function — `TRACE()`s `value` prefixed by
   `prefix` (`glw-view-language.md`'s function table,
   `glw_view_eval.c:5432-5460`); an inline probe for watching one
-  expression's value in `mdev log` without attaching a debugger.
+  expression's value in `mdev log --name N` without attaching a debugger.
 
 ## Coverage & gaps
 

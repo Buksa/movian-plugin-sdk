@@ -65,15 +65,18 @@ Run them from anywhere — a plugin repo, a subdirectory, any cwd:
 
 ```
 mdev doctor          # what core resolved, how, and whether it is usable
-mdev --help          # full harness: run / stop / open / shot / smoke / props / log
+mdev --help          # the DevKit's help (the old Python harness: `mdev py --help`)
 movian-lsp --stdio   # LSP over plugin .js and .view
 ```
 
 `mdev doctor` is the first thing to run when anything is wrong. It reports the
 resolved core and how it resolved, the binary's build time and version, the
 checkout's HEAD and how far it is behind `origin/movian6`, whether any C source
-is newer than the binary, and whether the devtools set is complete — then
-delegates to the core's own `mdev lsp doctor`.
+is newer than the binary, whether the devtools set is complete, and the `devkit:`
+line (path and version of the pinned Go DevKit, or `not installed`; a version or
+sha256 that is not the pin is a failure) — then delegates to the core's own
+`mdev lsp doctor`. `mdev doctor --config FILE --target NAME` is the DevKit's own
+target-registry doctor, a different command.
 
 To point one session at a different core:
 
@@ -180,3 +183,24 @@ cd movian-plugin-sdk && ./install.sh /abs/path/to/movian/checkout
 
 This writes `~/.local/bin/mdev`, `~/.local/bin/movian-lsp`,
 `~/.local/lib/movian-sdk/locate.sh`, and the config file.
+
+### The Go DevKit (`mdev run/open/shot/...`)
+
+The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version
+`0.2.0-dev.8`, commit `91755bc`), kept off `PATH` at
+`~/.local/lib/movian-sdk/devkit/mdev`. It is a private repo with no release
+assets yet, so it is installed from a binary or a checkout, never downloaded:
+
+```
+./install.sh /abs/path/to/movian/checkout --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go; GOTOOLCHAIN=go1.23.12)
+./install.sh /abs/path/to/movian/checkout --devkit /abs/path/to/mdev                # an already built binary of the pinned version
+```
+
+A wrong version is refused and installs nothing (`tests/devkit_shim_selftest.py`).
+**The DevKit is a prerequisite.** Without a usable one `mdev run|stop|open|key|shot|log|props|reload|watch|preview|smoke`
+exit 1 with the install command and the pointer to `mdev py <cmd>` (the core's Python
+mdev, Python syntax; `bin/mdev`, `devkit_require`), and `mdev doctor` fails with
+`devkit: NOT INSTALLED` (or the version mismatch). `types`/`viewdoc` keep their SDK path
+without one. Named
+sessions are Unix only (README, "Named background sessions"). `movian-lsp` always
+runs the core's Python LSP.

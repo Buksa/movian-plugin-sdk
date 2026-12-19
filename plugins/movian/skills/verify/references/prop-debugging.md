@@ -175,32 +175,31 @@ One small post-GC memory change is not conclusive.
 
 ### Structured snapshot
 
-The scripts ported from the Codex skill now live in
-`support/devtools/mdevlib/` and run as modules from `support/devtools/`
-(they are not yet wired into a dedicated `mdev` subcommand):
+The DevKit does this natively; `--name` picks a session started with
+`mdev run --name` (`movian:run`):
 
 ```bash
-cd support/devtools
-
 # broad agent-oriented inspection (HTTP surface + STPP)
-python3 -m mdevlib.movian_agent snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --http-surface --stpp \
-  --output /tmp/movian-agent/snapshot.json
+mdev agent snapshot --name dev --http-surface --stpp \
+  --output /tmp/movian-agent/snapshot.json          # --output must be a new file
 
-# lightweight prop/ECMAScript-only snapshot
-python3 -m mdevlib.movian_diag_snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --output /tmp/movian-diag.json
+# lightweight prop/ECMAScript-only snapshot (read-only: --base-url is accepted)
+mdev diag --base-url "http://127.0.0.1:$port" --output /tmp/movian-diag.json
 
-python3 -m mdevlib.movian_diag_snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --gc \
-  --output /tmp/movian-diag-after-gc.json
+# GC is a state change: it needs a witnessed target, never a raw --base-url
+mdev agent snapshot --name dev --gc --output /tmp/movian-diag-after-gc.json
 ```
 
-`$port` is whatever `mdev run`/`mdev props`/`mdev log` reports for your
-instance (or read it from `/tmp/mdev/<name>/state.json`). These scripts
+`--gc` (and `agent prop-debug`) are mutations: the DevKit refuses them with a raw
+`--base-url` (`diag --base-url … --gc` exits 2, `state changes require --config and --target
+with a witness`; `protocol_http.go:79-92,259-276`). Use `--name SESSION` (the session
+witness) or `--config FILE --target NAME` with a witness. The named `--gc` form is
+SOURCE-VERIFIED only, not run. (`agent snapshot --name dev --full --output F` and `mdev diag --base-url URL --output F`
+were run on dev.8.) `$port` is the `port` in `mdev session --name dev`
+(`port:0` = unknown). The older Python form
+(`python3 -m mdevlib.movian_agent|movian_diag_snapshot` from the core's
+`support/devtools/`, port from `/tmp/mdev/<name>/state.json`) belongs to `mdev py`
+sessions only. The DevKit commands
 record structured page props, subscriber anchors, context counts, and
 optional GC deltas without embedding full raw logs or response bodies.
 

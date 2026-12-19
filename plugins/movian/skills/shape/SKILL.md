@@ -127,7 +127,7 @@ covers which modules exist and where their semantics are documented.
 From the plugin repo, with no files added to it:
 
 ```
-mdev run -p .
+mdev run --name dev -p .
 ```
 
 `-p` resolves relative to your cwd, so `.` is this plugin. See `movian:run` for

@@ -39,7 +39,24 @@ devkit_exec() {
   kit="$(devkit_path)"
   [ -x "$kit" ] || { echo "mdev: no DevKit at $kit. fix: ./install.sh --devkit /abs/path/to/mdev  (or --devkit-src DIR)" >&2; exit 127; }
   devkit_check "$kit" || exit 1
+  # Hand the DevKit the core THIS locator resolved: its own lookup reads
+  # os.UserConfigDir() ($XDG_CONFIG_HOME), the locator reads $HOME/.config, so two config
+  # files could name two cores. Silent when unresolved: a Movian Go target needs no core.
+  if movian_sdk_locate >/dev/null 2>&1; then export MOVIAN_CORE="$MOVIAN_SDK_CORE"; fi
   exec "$kit" "$@"
+}
+
+# The skills' names need the DevKit; no silent fallback to the Python mdev (owner decision 2026-12-19).
+devkit_require() {
+  local kit; kit="$(devkit_path)"
+  if [ ! -x "$kit" ]; then
+    echo "mdev: the DevKit is required for '$1' and none is installed at $kit." >&2
+  else
+    devkit_check "$kit" || true   # prints the version/sha256 mismatch
+  fi
+  echo "  fix: ./install.sh --devkit /abs/path/to/mdev-$MOVIAN_DEVKIT_PIN_VERSION   (or --devkit-src DIR at $MOVIAN_DEVKIT_PIN_COMMIT)" >&2
+  echo "  the old harness is still reachable as: mdev py $*   (Python syntax: no --name for props/log, float --timeout, /tmp/mdev state)" >&2
+  exit 1
 }
 
 # True when a DevKit binary is installed (it may still fail devkit_check).

@@ -17,17 +17,20 @@ fragment), OMP (`.lsp.json` / `.omp/lsp.json`).
 
 ## mdev and the Go DevKit
 
-`mdev` on PATH is a thin shim. Commands only the Go [DevKit](https://github.com/Buksa/movian-devkit)
-has (`probe`, `prop`, `session`, `agent`, `diag`, `stpp`, `metadata`, `x11`, `legacy`, ...) run the
-**pinned** DevKit binary (`lib/devkit.pin`), kept off PATH in `~/.local/lib/movian-sdk/devkit/mdev`.
-Names both tools have (`run stop open key shot log props reload watch preview smoke lsp`) still
-run the core's Python mdev, because the skills teach its `--name` syntax; the DevKit needs
-`--binary` and `--config/--target` instead (DevKit `34ad205`: `cmd/mdev/runtime_session_unix.go:152`,
-`cmd/mdev/runtime_attach.go:73-76`; the dev.2/dev.3 live reports show it on M7). Without an installed
-DevKit every name, `--help` included, still goes to Python (`bin/mdev:235-240`, case "help and unknown
-names still reach Python" in `tests/devkit_shim_selftest.py`). Reach either explicitly: `mdev py ...` (Python, frozen),
-`mdev kit ...` (DevKit). `types` and `viewdoc` use the DevKit when installed and fill in the
-core's artifacts (`bin/mdev:53-55`, `:112-113`; the fake-DevKit test checks `types` only, not a run against a real core). `mdev doctor` stays the SDK's; with `--config` it is the DevKit's.
+`mdev` on PATH is a thin shim. With the **pinned** DevKit installed (`lib/devkit.pin`, kept off PATH in
+`~/.local/lib/movian-sdk/devkit/mdev`) it runs the DevKit for everything the skills use
+(`run stop open key shot log props reload watch preview smoke`, `probe prop session agent diag stpp metadata x11 legacy ...`):
+since DevKit 0.2.0-dev.5 an attached command takes `--name NAME` and finds the session, log and
+witness itself (`docs/PYTHON-PORT.md`, "Changes (0.2.0-dev.5)"; README "Named background sessions").
+**The DevKit is required for the skills' names** (`run stop open key shot log props reload watch preview smoke`):
+without a usable pinned DevKit they exit 1 with the install command and the hint that the old harness is
+`mdev py <cmd>` with Python syntax (`bin/mdev`, `devkit_require`; `tests/devkit_shim_selftest.py`, "REQUIRE the
+DevKit"). `mdev doctor` fails (rc 1) when it is absent or stale. `lsp` always stays Python. Reach either explicitly:
+`mdev py ...` (Python, frozen), `mdev kit ...` (DevKit). `types` and `viewdoc` go to the DevKit
+unchanged, which resolves the core's artifacts itself (`cmd/mdev/core.go:18-31`; checked: same result
+as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `--refs` to `viewdoc`,
+which the DevKit finds only through `MOVIAN_SDK_ROOT`. `mdev doctor` stays the SDK's; with `--config` it
+is the DevKit's.
 
 Install the DevKit (private repo, no release assets yet; a public release with sha256-checked
 download is future work, after parity and 0.2.0):
@@ -39,8 +42,8 @@ download is future work, after parity and 0.2.0):
 
 A rejected DevKit (wrong version, both flags, source without the pinned commit, failed build) is refused
 before anything is installed: exit 1, shims and libraries untouched (`install.sh:67-97`; tested for an empty
-and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The DevKit is optional until
-the skills move to it.
+and an existing installation). Giving the already installed binary to `--devkit` is a no-op (`install.sh:138`). The skills require the DevKit
+(owner decision 2026-12-19); a public release with downloadable assets is a later step.
 
 Status: being charted. See the issue labelled `wayfinder:map`.
 

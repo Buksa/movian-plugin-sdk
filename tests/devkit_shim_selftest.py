@@ -76,21 +76,42 @@ def main() -> int:
            run(["doctor", "--config", "c", "--target", "t"], home, core, kit)[:2],
            (0, "DEVKIT doctor --config c --target t"))
 
-        print("names both tools have stay on the core's Python mdev, so the skills keep working")
-        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "smoke", "lsp"):
-            ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"PY {sub} --name x"))
-        ok("py (explicit)", run(["py", "run", "-p", "."], home, core, kit)[:2], (0, "PY run -p ."))
-        ok("py also works with no DevKit at all", run(["py", "run"], home, core, None)[:2], (0, "PY run"))
+        print("the skills' names go to the pinned DevKit, argv untouched (--name selects the session)")
+        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke"):
+            ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"DEVKIT {sub} --name x"))
+        print("lsp stays on the core's Python; the skills' names REQUIRE the DevKit: no silent Python fallback")
+        ok("lsp", run(["lsp", "doctor"], home, core, kit)[:2], (0, "PY lsp doctor"))
+        stale0 = tmp / "stale0/mdev"
+        fake_devkit(stale0, "0.0.1")
+        shared = ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke")
+        for label, k in (("no DevKit", None), ("stale DevKit", stale0)):
+            for sub in shared:
+                rc, out, err = run([sub, "--name", "x"], home, core, k)
+                ok(f"{sub}: {label}: exit 1, nothing run, install + `mdev py {sub}` hint",
+                   (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
+        ok("py still reaches Python for a shared name", run(["py", "run", "--name", "x"], home, core, None)[:2],
+           (0, "PY run --name x"))
+        print("doctor fails without a usable DevKit")
+        for label, k in (("absent", None), ("stale", stale0)):
+            rc, out, err = run(["doctor"], home, core, k)
+            ok(f"doctor, DevKit {label}: rc 1 and says so", (rc, "devkit:" in out and ("NOT INSTALLED" in out or "0.0.1" in out)), (1, True))
+        print("every other name is DevKit-only too: no DevKit -> exit 1 + install hint; stale -> mismatch")
+        for sub in ("session", "probe", "agent", "stpp", "diag", "somenewcmd"):
+            rc, out, err = run([sub, "--name", "x"], home, core, None)
+            ok(f"{sub}: no DevKit", (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
+        rc, out, err = run(["session", "--name", "x"], home, core, stale0)
+        ok("session: stale DevKit refused", (rc, out, "'0.0.1'" in err), (1, "", True))
+        ok("session: pinned DevKit", run(["session", "--name", "x"], home, core, kit)[:2], (0, "DEVKIT session --name x"))
+        print("help: the DevKit's when usable (+ pointer to the old one); Python's + a requirement note otherwise")
+        for args in ([], ["--help"], ["-h"]):
+            rc, out, err = run(args, home, core, kit)
+            ok(f"DevKit: mdev {' '.join(args)}", (rc, out.splitlines()[-2:]), (0, [f"DEVKIT {' '.join(args) or '--help'}", "old harness: mdev py --help"]))
+            rc, out, err = run(args, home, core, None)
+            ok(f"no DevKit: mdev {' '.join(args)}", (rc, out, "install.sh --devkit" in err), (0, "PY --help", True))
 
-        print("help and unknown names still reach Python when no DevKit is installed")
-        for args in (["--help"], ["-h"], ["somenewcmd", "x"]):
-            ok(f"no DevKit: {' '.join(args)}", run(args, home, core, None)[:2], (0, f"PY {' '.join(args)}"))
-        ok("DevKit present: --help still the Python harness help", run(["--help"], home, core, kit)[:2], (0, "PY --help"))
-
-        print("types and viewdoc get the core's artifact unless told otherwise")
-        ok("types default --dts", run(["types", "--copy"], home, core, kit)[1],
-           f"DEVKIT types --dts {core}/generated/movian-api.d.ts --copy")
-        ok("explicit --dts wins", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
+        print("types goes to the DevKit unchanged (it resolves the core itself); viewdoc adds only --refs")
+        ok("types argv untouched", run(["types", "--copy"], home, core, kit)[1], "DEVKIT types --copy")
+        ok("explicit --dts passes through", run(["types", "--dts", "/x.d.ts"], home, core, kit)[1],
            "DEVKIT types --dts /x.d.ts")
 
         print("a stale DevKit does not break types: the SDK path still works")
@@ -110,6 +131,33 @@ def main() -> int:
            "'0.0.1'" in err and VERSION in err and "install.sh --devkit" in err, True)
         rc, out, err = run(["kit", "probe"], home, core, tmp / "absent/mdev")
         ok("kit with no DevKit: 127 with the install fix", (rc, "install.sh --devkit" in err), (127, True))
+
+        print("the DevKit gets the core the SDK locator resolved, not its own config lookup")
+        cfghome = tmp / "cfghome"
+        (cfghome / ".config/movian-sdk").mkdir(parents=True)
+        (cfghome / ".config/movian-sdk/config.json").write_text(f'{{"core": "{core}"}}')
+        echo_kit = tmp / "echo/mdev"
+        script(echo_kit, f'[ "$1" = --version ] && {{ echo {VERSION}; exit 0; }}\necho "CORE=${{MOVIAN_CORE:-unset}}"\n')
+        env = {"HOME": str(cfghome), "XDG_CONFIG_HOME": str(tmp / "elsewhere"), "PATH": "/usr/bin:/bin",
+               "MOVIAN_SDK_LIB": str(ROOT / "lib"), "MOVIAN_DEVKIT": str(echo_kit), "TERM": "dumb"}
+        for sub in ("types", "run", "open"):
+            r = subprocess.run(["/bin/bash", str(ROOT / "bin/mdev"), sub, "--name", "x"], env=env, cwd=tmp,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            ok(f"{sub}: config only under $HOME/.config, XDG_CONFIG_HOME elsewhere", (r.returncode, r.stdout.strip()),
+               (0, f"CORE={core}"))
+
+        print("skill text: no stale Python-mdev spelling stated as fact")
+        import re
+        stale = re.compile(r"mdevlib\.movian_agent|/tmp/mdev/|--force|mdev run (?!--name|-h)\S")
+        hits = []
+        for md in sorted((ROOT / "plugins/movian/skills").rglob("*.md")):
+            lines = md.read_text().splitlines()
+            for i, line in enumerate(lines):
+                # a mention is fine when its own line or the two before it say it is Python-only or a negation
+                ctx = " ".join(lines[max(0, i - 2):i + 1])
+                if stale.search(line) and not re.search(r"Python|mdev py|no `--force`|not an `mdev run` flag|belongs? to", ctx):
+                    hits.append(f"{md.relative_to(ROOT)}:{i + 1}")
+        ok("no skill line teaches /tmp/mdev, --force, movian_agent or a nameless `mdev run`", hits, [])
 
         print("install.sh --devkit installs the pinned binary off PATH, and only that")
         for label, kv, want in (("pinned", VERSION, True), ("other version", "0.0.1", False)):

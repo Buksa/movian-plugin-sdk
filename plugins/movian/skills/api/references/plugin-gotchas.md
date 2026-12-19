@@ -174,10 +174,13 @@ In a route, set `page.type`, `page.loading = true` and
 - Fetching first and setting up the page after left a paginated grid that
   never asked for its second page, stopping at 24 items
   ([STT for Movian 3353f26](https://github.com/Buksa/movian-plugin-stt/commit/3353f26); observed, the mechanism was not traced in the core).
-- `mdev open` takes an absent `loading` that stays absent for 1 s as a
+- The Python `mdev open` took an absent `loading` that stays absent for 1 s as a
   finished static page (`support/devtools/mdevlib/harness.py:1469-1503`,
   `ABSENT_LOADING_SETTLE` at `:105`). A route still in its first request then
-  reports ready with 0 nodes.
+  reported ready with 0 nodes. The DevKit's `open` also accepts `loading` `0` or
+  void (`docs/PYTHON-PORT.md`, dev.8 table) and was not tried against a slow
+  first request, so set `p.loading = true` while you fetch and check
+  `props` for the node count yourself.
 
 ## Language: `global.i18n.iso639_1` Is Not ISO 639-1
 
@@ -218,7 +221,9 @@ with the plugin's own `Plugin.path` or its `Core.storagePath`
 (`src/ecmascript/es_fs.c:84-108`). The manifest's
 `entitlements.bypassFileACLRead` / `bypassFileACLWrite` lift the check
 (`src/plugins.c:718-724`), and so does `--bypass-ecmascript-acl`, which
-`mdev preview` always passes, so a preview proves nothing about the ACL.
+the Python `mdev preview` always passes, so a Python preview proves nothing about
+the ACL. The DevKit's `mdev preview` does not pass it (no match in `cmd/mdev`) and a
+view outside the helper's own directory is refused (`movian:view`).
 
 Reading the plugin's own files works from an installed zip too, where
 `Plugin.path` is a `zip://` URL: `fs.readFileSync(Plugin.path + 'lang/ru.lang')`

@@ -20,50 +20,49 @@ diagnostics, or agent-style inspection of a running Movian instance.
 
 ## Agent CLI
 
-The scripts ported from the Codex skill live in `support/devtools/mdevlib/`
-and run as modules from `support/devtools/` — they are the Movian equivalent
-of an agent-oriented browser driver, keeping read/diagnostic commands
-separate from explicit UI mutations and emitting structured JSON/JSONL.
+The DevKit has the agent-oriented commands natively (`mdev agent`, `mdev stpp`,
+`mdev diag`); they keep read/diagnostic commands separate from explicit UI
+mutations and emit structured JSON. `--name NAME` selects a session started with
+`mdev run --name NAME` (`movian:run`); `--base-url` is accepted by read-only
+options only. The Python `mdevlib.movian_agent` modules in the core are the older
+form (`mdev py` era); the spelling `movian_agent open|action|prop` was dropped in the
+DevKit — use `mdev open`, `mdev key`, `mdev props`.
 
-Broad snapshot:
+Broad snapshot (`agent snapshot` accepts `--name`; run, dev.8):
 
 ```bash
-cd support/devtools
-cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent snapshot \
-  --base-url "http://127.0.0.1:$port" \
-  --full \
-  --output /tmp/movian-agent/snapshot.json
+mdev agent snapshot --name dev --full --output /tmp/movian-agent/snapshot.json
 ```
 
-Live prop events:
+`--output` must be a **new** file (it is written private, mode 0600). `--full` is
+`--http-surface --stpp`; `--gc` is a mutation and needs `--name`/a witnessed target (`prop-debugging.md`); `--include-paths`, `--log-tail N`, `--node-limit N`
+are the other options (`mdev agent snapshot -h`).
+
+Live prop events (STPP; paths are **dot**-separated, no `global.` prefix, as below):
 
 ```bash
-cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent watch \
-  --base-url "http://127.0.0.1:$port" \
-  --seconds 10 \
+mdev stpp --name dev --watch --seconds 10 \
   app.systemname \
-  navigators.current.currentpage.model.metadata.title \
-  navigators.current.currentpage.model.nodes
+  navigators.current.currentpage.model.metadata.title
 ```
 
-Explicit control commands:
+`mdev agent watch` is the same command. Each record is one JSON line with a
+timestamp (run: `{"json":[4,1,"<title>"],"opcode":1,"received_at":...}`).
+
+Explicit control commands, by name:
 
 ```bash
-cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent open \
-  --base-url "http://127.0.0.1:$port" \
-  settings:network --expect-url settings:network
-
-cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent action \
-  --base-url "http://127.0.0.1:$port" Home
-
-cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent prop \
-  --base-url "http://127.0.0.1:$port" \
-  global/navigators/current/currentpage/model/metadata/title
+mdev open --name dev settings:network        # replaces movian_agent open --expect-url
+mdev key  --name dev Home                    # replaces movian_agent action; "sent" is not "took effect"
+mdev props --name dev global/navigators/current/currentpage/model/metadata/title
 ```
 
-For ordinary launch/open/shot/stop, prefer `mdev` (see `movian:run`) — reach
-for `movian_agent.py` when you need STPP watch, structured snapshots, or
-explicit prop-debug toggling that `mdev` does not expose yet.
+`mdev prop` (singular) needs `--config FILE --target NAME` plus a witness, or
+`--allow-unverified`; for a named session `props` is the way to read one path.
+
+For ordinary launch/open/shot/stop see `movian:run`. `mdev agent` and `mdev stpp`
+are for STPP watch, structured snapshots, and explicit prop-debug toggling
+(`mdev agent prop-debug`).
 
 The collector intentionally exposes no restart, binary replacement, log
 upload, or screenshot-upload command. Treat snapshot files and screenshots as
@@ -114,8 +113,8 @@ via props, screenshot, log, filesystem state, or process state.
 `hc_open()` (`src/api/httpcontrol.c:49-65`) reads `url` via
 `http_arg_get_req(hc, "url")`, which resolves query-string args regardless of
 method — but the HTTP server resets the connection when a POST carries a
-body here in practice. `mdev open`/`support/devtools/mdevlib/harness.py:
-open_and_wait()` always issue `GET /api/open?url=<urlencoded>`; do the same
+body here in practice. The Python `mdev open` (`support/devtools/mdevlib/harness.py:
+open_and_wait()`) always issued `GET /api/open?url=<urlencoded>`; do the same
 by hand rather than POSTing a form body to this endpoint.
 
 ## HTTP Control matrix
@@ -141,7 +140,7 @@ by hand rather than POSTing a form body to this endpoint.
 | `/api/restart` | Calls `app_shutdown(13)`; conditionally registered | Destructive; never probe |
 
 Screenshot endpoints are registered separately. Prefer `/api/screenshot/raw`
-(`mdev shot`) or `/api/screenshot?raw=1`; do not call upload mode in CI or
+(`mdev shot --name N`) or `/api/screenshot?raw=1`; do not call upload mode in CI or
 private environments.
 
 ## Event delivery differences
@@ -311,10 +310,10 @@ mutation, but callers must not promise log output on this branch.
 1. Check for existing Movian processes (basename-anchored check — see
    `movian:run`).
 2. Launch the target checkout from its root with an isolated profile/cache
-   (`mdev run`).
-3. Parse the actual port from the log (`mdev` does this automatically).
+   (`mdev run --name N`).
+3. Read the actual port with `mdev session --name N` (`port:0` means unknown).
 4. Capture a baseline snapshot without GC.
-5. Open a reversible core route such as `settings:network` (`mdev open`).
+5. Open a reversible core route such as `settings:network` (`mdev open --name N`).
 6. Capture a snapshot with `--http-surface --stpp`.
 7. Use `watch` on scalar, vector-backed, and page-node directories.
 8. Test binary HELLO and WebSocket echo.
@@ -322,7 +321,7 @@ mutation, but callers must not promise log output on this branch.
 10. Use HEAD for logfile capability; do not print the body.
 11. Test notification with a short timeout and screenshot before/after.
 12. Run GC only when intended, then capture post-GC deltas.
-13. Return to `page:home`, stop only the test-owned instance (`mdev stop`),
+13. Return to `page:home`, stop only the test-owned instance (`mdev stop --name N`),
     and preserve sanitized artifacts.
 
 Do not mark an endpoint runtime-verified when policy forbids invoking its
