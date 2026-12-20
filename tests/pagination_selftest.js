@@ -1,4 +1,5 @@
 var assert = require('assert');
+var fs = require('fs');
 var pagination = require('../lib/pagination/lib/pagination');
 
 function FakeClock() {
@@ -294,6 +295,11 @@ test('one new URL near the end re-arms pagination without another focus change',
     page.asyncPaginator();
     assert.strictEqual(page.entries, 27);
     assert.strictEqual(more, false);
+});
+
+test('catalog demand view includes entry count in near-end demand', function () {
+    var view = fs.readFileSync(require('path').join(__dirname, '../lib/pagination/views/catalog_demand.view'), 'utf8');
+    assert.match(view, /catalogPosition\s*>\s*\$self\.entries\s*-\s*8\s*,\s*2\s*\+\s*\$self\.entries/);
 });
 
 test('renders an error and stops after a failed page load', function () {
