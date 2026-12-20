@@ -47,9 +47,8 @@ below: without a usable one these commands exit 1 with the install hint (`movian
 The core's Python mdev is frozen legacy: `mdev py <cmd>` reaches it only where the core still has
 one, with its own syntax and state ("Python only" below); do not use it for new work. Check with `mdev doctor` (the `devkit:` line;
 absent or stale fails it). Evidence tags below are runs of
-`0.2.0-dev.8`–`0.2.0-dev.10` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
-is a development preview, not a complete replacement for the Python mdev
-(`docs/PYTHON-PORT.md`, table at the top).
+`0.2.0-dev.8`–`0.2.0-dev.10` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source. What still
+differs from the Python mdev is under "Moving from the Python mdev" below.
 
 `mdev` finds the core checkout itself (`MOVIAN_CORE`, then the SDK config;
 `cmd/mdev/core.go:18-31`), so every command works from any cwd. If it cannot, see

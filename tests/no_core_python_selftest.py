@@ -38,6 +38,7 @@ def ok(label, got, want=True):
     good = got == want
     bad += not good
     print(f"  {'ok  ' if good else 'FAIL'} {label}" + ("" if good else f": got {got!r}, want {want!r}"))
+    return good
 
 
 def script(path: Path, body: str):
@@ -128,7 +129,9 @@ def phase(tmp: Path, name: str, kit: Path, trapped: bool, real: Path | None):
     del env["MOVIAN_SDK_LIB"]  # the installed copy answers, as for a user
 
     rc, out, err = sh(["/bin/bash", str(ROOT / "install.sh"), "--devkit", str(kit), str(root)], env, work, timeout=300)
-    ok("install.sh CORE accepts a core with no Python mdev", (rc, "has no" in err), (0, False))
+    if not ok("install.sh CORE accepts a core with no Python mdev", (rc, "has no" in err), (0, False)):
+        print(err[-2000:])
+        return
     ok("and records it in the config", json.loads((home / ".config/movian-sdk/config.json").read_text()).get("core"), str(root))
     mdev = home / ".local/bin/mdev"
     env = env_for(home, kit)
