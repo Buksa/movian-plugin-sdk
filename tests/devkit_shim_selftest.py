@@ -40,8 +40,13 @@ def fake_devkit(path: Path, version: str):
     script(path, f'[ "$1" = --version ] && {{ echo {version}; exit 0; }}\necho "DEVKIT $*"\n')
 
 
-def fake_core(root: Path):
-    script(root / "support/devtools/mdev", 'echo "PY $*"\n')
+def fake_core(root: Path, py: bool = False):
+    """A C core by its markers; with py=True it still carries the frozen Python mdev."""
+    for m in ("support/configure.inc", "src/prop/prop.h"):
+        (root / m).parent.mkdir(parents=True, exist_ok=True)
+        (root / m).write_text("")
+    if py:
+        script(root / "support/devtools/mdev", 'echo "PY $*"\n')
     script(root / "build.debug/movian", "exit 0\n")
     (root / "generated").mkdir(parents=True)
     (root / "generated/movian-api.d.ts").write_text("")
@@ -64,7 +69,9 @@ def main() -> int:
         tmp = Path(t)
         home, core, kit = tmp / "home", tmp / "core", tmp / "kit/mdev"
         home.mkdir()
-        fake_core(core)
+        fake_core(core)  # no Python mdev: nothing here may need one
+        pycore = tmp / "pycore"
+        fake_core(pycore, py=True)
         fake_devkit(kit, VERSION)
 
         print("names only the DevKit has go to the DevKit, argv untouched")
@@ -77,20 +84,23 @@ def main() -> int:
            (0, "DEVKIT doctor --config c --target t"))
 
         print("the skills' names go to the pinned DevKit, argv untouched (--name selects the session)")
-        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke"):
+        for sub in ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke", "lsp"):
             ok(sub, run([sub, "--name", "x"], home, core, kit)[:2], (0, f"DEVKIT {sub} --name x"))
-        print("lsp stays on the core's Python; the skills' names REQUIRE the DevKit: no silent Python fallback")
-        ok("lsp", run(["lsp", "doctor"], home, core, kit)[:2], (0, "PY lsp doctor"))
+        print("lsp goes to the DevKit too; the skills' names REQUIRE it: no silent Python fallback")
+        ok("lsp doctor", run(["lsp", "doctor"], home, core, kit)[:2], (0, "DEVKIT lsp doctor"))
         stale0 = tmp / "stale0/mdev"
         fake_devkit(stale0, "0.0.1")
-        shared = ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke")
+        shared = ("run", "stop", "open", "key", "shot", "log", "props", "reload", "watch", "preview", "smoke", "lsp")
         for label, k in (("no DevKit", None), ("stale DevKit", stale0)):
             for sub in shared:
                 rc, out, err = run([sub, "--name", "x"], home, core, k)
-                ok(f"{sub}: {label}: exit 1, nothing run, install + `mdev py {sub}` hint",
-                   (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
-        ok("py still reaches Python for a shared name", run(["py", "run", "--name", "x"], home, core, None)[:2],
+                ok(f"{sub}: {label}: exit 1, nothing run, install hint and no Python pointer",
+                   (rc, out, "install.sh --devkit" in err and "mdev py" not in err), (1, "", True))
+        print("mdev py is the only path into core Python: frozen legacy, and it refuses a core without it")
+        ok("py reaches a core that still has the Python mdev", run(["py", "run", "--name", "x"], home, pycore, None)[:2],
            (0, "PY run --name x"))
+        rc, out, err = run(["py", "run", "--name", "x"], home, core, kit)
+        ok("py on a Python-free core: exit 1, says there is no support/devtools/mdev", (rc, out, "no support/devtools/mdev" in err), (1, "", True))
         print("doctor fails without a usable DevKit")
         for label, k in (("absent", None), ("stale", stale0)):
             rc, out, err = run(["doctor"], home, core, k)
@@ -98,16 +108,16 @@ def main() -> int:
         print("every other name is DevKit-only too: no DevKit -> exit 1 + install hint; stale -> mismatch")
         for sub in ("session", "probe", "agent", "stpp", "diag", "somenewcmd"):
             rc, out, err = run([sub, "--name", "x"], home, core, None)
-            ok(f"{sub}: no DevKit", (rc, out, "install.sh --devkit" in err and f"mdev py {sub}" in err), (1, "", True))
+            ok(f"{sub}: no DevKit", (rc, out, "install.sh --devkit" in err and "mdev py" not in err), (1, "", True))
         rc, out, err = run(["session", "--name", "x"], home, core, stale0)
         ok("session: stale DevKit refused", (rc, out, "'0.0.1'" in err), (1, "", True))
         ok("session: pinned DevKit", run(["session", "--name", "x"], home, core, kit)[:2], (0, "DEVKIT session --name x"))
-        print("help: the DevKit's when usable (+ pointer to the old one); Python's + a requirement note otherwise")
+        print("help: the DevKit's when usable (+ legacy pointer); otherwise 'DevKit required', never the Python help")
         for args in ([], ["--help"], ["-h"]):
             rc, out, err = run(args, home, core, kit)
-            ok(f"DevKit: mdev {' '.join(args)}", (rc, out.splitlines()[-2:]), (0, [f"DEVKIT {' '.join(args) or '--help'}", "old harness: mdev py --help"]))
-            rc, out, err = run(args, home, core, None)
-            ok(f"no DevKit: mdev {' '.join(args)}", (rc, out, "install.sh --devkit" in err), (0, "PY --help", True))
+            ok(f"DevKit: mdev {' '.join(args)}", (rc, out.splitlines()[-2:]), (0, [f"DEVKIT {' '.join(args) or '--help'}", "frozen legacy (core Python, unmaintained): mdev py --help"]))
+            rc, out, err = run(args, home, pycore, None)
+            ok(f"no DevKit: mdev {' '.join(args)}", (rc, out, "DevKit is required" in err and "install.sh --devkit" in err), (1, "", True))
 
         print("types goes to the DevKit unchanged (it resolves the core itself); viewdoc adds only --refs")
         ok("types argv untouched", run(["types", "--copy"], home, core, kit)[1], "DEVKIT types --copy")
@@ -244,8 +254,8 @@ def main() -> int:
         fake_devkit(rel / f"mdev-{plat}", VERSION)
         digest = hashlib.sha256((rel / f"mdev-{plat}").read_bytes()).hexdigest()
         pin = tree / "lib/devkit.pin"
-        pin.write_text("".join(l if "SHA256_" not in l else f"MOVIAN_DEVKIT_PIN_SHA256_{plat.replace('-', '_')}={digest}\n"
-                               for l in pin.read_text().splitlines(True)))
+        pin.write_text("".join(l for l in pin.read_text().splitlines(True) if "SHA256_" not in l)
+                       + f"MOVIAN_DEVKIT_PIN_SHA256_{plat.replace('-', '_')}={digest}\n")
 
         def dl(h, base, extra=(), path="/usr/bin:/bin", uname=None):
             env = {"HOME": str(h), "PATH": path, "TERM": "dumb", "MOVIAN_DEVKIT_BASE_URL": base}
