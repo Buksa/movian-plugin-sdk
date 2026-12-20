@@ -5,6 +5,7 @@
 #   -> the pinned Go DevKit, which resolves a session by --name; without a usable one they
 #   exit 1 with the install hint. There is no silent Python fallback anywhere.
 #   `kit ARGS` -> the DevKit explicitly; `-h|--help` -> the DevKit's help (DevKit required);
+#   `pagination` -> SDK templates, independent of the core and DevKit;
 #   `core`, `doctor`, `types`, `viewdoc` -> answered here (types and viewdoc fall back to the
 #   SDK's own Python scripts, and say so, when no DevKit is usable);
 #   `py ARGS` -> the core's FROZEN legacy Python mdev: the only path into core Python, and it
@@ -27,6 +28,12 @@ MOVIAN_SDK_LIB="${MOVIAN_SDK_LIB:-$HOME/.local/lib/movian-sdk}"  # rewritten by 
 MOVIAN_SDK_ROOT="${MOVIAN_SDK_ROOT:-}"                           # rewritten by install.sh
 . "$MOVIAN_SDK_LIB/locate.sh"
 . "$MOVIAN_SDK_LIB/devkit.sh"
+
+# Copy plugin sources, not runtime dependencies. No core or DevKit required.
+if [ "${1:-}" = pagination ]; then
+  shift
+  exec python3 "$MOVIAN_SDK_LIB/pagination.py" "$@"
+fi
 
 # `mdev core` prints the resolved core root and nothing else, so docs and scripts
 # can reach into the checkout from a plugin repo:

@@ -81,6 +81,22 @@ DevKit (owner decision 2026-12-19).
 
 Status: being charted. See the issue labelled `wayfinder:map`.
 
+## Paginated M7 catalogs
+
+`mdev pagination` copies ES5 and GLW sources into a plugin. It runs in the SDK shim
+without a core or DevKit. Use `./bin/mdev` instead of `mdev` from this checkout.
+
+```sh
+mdev pagination --demo ./pagerdemo       # offline, 63 cards; new or empty directory
+mdev run --name pagerdemo -p ./pagerdemo
+mdev open --name pagerdemo pagerdemo:start
+mdev stop --name pagerdemo
+```
+
+For a plugin, choose **one**: `mdev pagination ./my-plugin` for the four layouts,
+or `mdev pagination --custom-view ./my-plugin` to keep an existing grid. Neither
+edits the entry point or replaces existing files. [Attach the pager and wire grid events](plugins/movian/skills/authoring/references/catalog-pagination.md).
+
 ## Checks before a commit and a push
 
 ```

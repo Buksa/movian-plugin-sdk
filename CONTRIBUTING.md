@@ -87,6 +87,8 @@ python3 tests/typefloor_selftest.py --dts "$(mdev core)/generated/movian-api.d.t
 python3 tests/locate_selftest.py
 python3 tests/reachable_selftest.py
 python3 tests/devkit_shim_selftest.py
+python3 tests/pagination_selftest.py
+node tests/pagination_selftest.js
 (cd lib/i18n && npm ci) && node tests/i18n_extract_selftest.js
 ```
 

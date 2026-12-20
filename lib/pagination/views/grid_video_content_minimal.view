@@ -1,0 +1,5 @@
+$view.columns = select($ui.aspect > 1.2, 6, 3);
+$view.rows = select($ui.aspect > 1.2, 4, 5);
+$view.overlayCaption = false;
+$view.compact = true;
+#include "catalog_grid.view"

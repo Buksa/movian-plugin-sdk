@@ -1,0 +1,6 @@
+// 0: browse, 1: prefetch, >=2: request. Include the count so a short
+// append notifies JS even when focus stays in the last eight cards.
+$self.model.catalogPosition = select($self.model.hoveredCard > 0, $self.model.hoveredCard, focusedIndex() + 1);
+$self.model.catalogDemand = select($self.entries > 0,
+    select($self.model.catalogPosition > $self.entries - 8, 2 + $self.entries,
+           select($self.model.catalogPosition > $self.entries - 15, 1, 0)), 0);

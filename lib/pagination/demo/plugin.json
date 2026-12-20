@@ -1,0 +1,9 @@
+{
+  "type": "ecmascript",
+  "apiversion": 2,
+  "id": "pagerdemo",
+  "file": "main.js",
+  "version": "1.0.0",
+  "title": "Catalog pagination demo",
+  "synopsis": "Offline catalog for Movian M7"
+}
