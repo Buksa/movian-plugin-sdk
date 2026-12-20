@@ -60,7 +60,7 @@ is the DevKit's.
 
 Install the DevKit. A plain `./install.sh` downloads the pinned release asset for your OS/arch
 ([movian-devkit](https://github.com/Buksa/movian-devkit) releases; Linux/macOS, amd64/arm64; needs curl or wget),
-checks its sha256 against `lib/devkit.pin`, and only then installs anything. A mismatch, no network or an
+checks its sha256 against `lib/devkit.pin`, and only then installs anything. While a pin has no release (the current local-only pin, `0.2.0-dev.15` = ledger "dev.17"), `lib/devkit.pin` holds no digests and this default refuses clearly: use `--devkit` or `--devkit-src`. A mismatch, no network or an
 unsupported platform exits 1 and installs nothing, naming the alternatives:
 
 ```

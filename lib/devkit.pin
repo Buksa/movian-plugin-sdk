@@ -1,10 +1,10 @@
 # The DevKit this SDK is tested with. Sourced by lib/devkit.sh and install.sh.
 # VERSION is compared with the first `mdev --version` word after "mdev ".
-# SHA256_<os>_<arch>: sha256 of that release asset (the release's SHA256SUMS). install.sh checks a
+# MOVIAN_DEVKIT_PIN_SHA256_<os>_<arch>: sha256 of that release asset (the release's SHA256SUMS). install.sh checks a
 # downloaded asset against it; devkit_check re-checks only a binary marked as a release download.
-MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.10
-MOVIAN_DEVKIT_PIN_COMMIT=6e7d0dda94df13eb14bfe73bf7e8caa93d1099e4
-MOVIAN_DEVKIT_PIN_SHA256_linux_amd64=d582f7e49d454cf7c5ffef93bea05d1516bd5b6e1b3884535f3b671aa508d94d
-MOVIAN_DEVKIT_PIN_SHA256_linux_arm64=4b897eacabcc13aeae84268dbda32cc7de20c823d7825b46029523e644759d83
-MOVIAN_DEVKIT_PIN_SHA256_darwin_amd64=b88b2247d0994e4eacaeaa155253fc93727c14dfe6f175df69dc50692372ce21
-MOVIAN_DEVKIT_PIN_SHA256_darwin_arm64=b9322412f996703dad5cb4766841796e01ed50f163984bc28fcabb3c287715d9
+MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.15
+MOVIAN_DEVKIT_PIN_COMMIT=ae5b95f476e0759b89acebd6278e7884364f0125
+# LOCAL-ONLY PIN: the DevKit ledger calls commit ae5b95f "dev.17", but its cmd/mdev/main.go still
+# reports 0.2.0-dev.15 and VERSION must equal what `mdev --version` prints. dev.17 has no release (releases are paused), so there are no digests below and
+# install.sh refuses the default download. Install with --devkit FILE or --devkit-src DIR. When a
+# release exists, add its SHA256SUMS lines here.

@@ -282,6 +282,16 @@ def main() -> int:
         ok("--devkit afterwards drops the marker (version-only check)", (rc, Path(f"{kit}.release").exists()), (0, False))
         evil = tmp / "evil-release"
         script(evil / f"mdev-{plat}", f'[ "$1" = --version ] && {{ echo {VERSION}; exit 0; }}\necho EVIL\n')
+        nod = tmp / "sdk-nodigest"  # the same SDK with a pin that carries no release digests
+        shutil.copytree(tree, nod)
+        (nod / "lib/devkit.pin").write_text("".join(l for l in (nod / "lib/devkit.pin").read_text().splitlines(True) if "SHA256_" not in l))
+        h0 = tmp / "dl-nodigest"; h0.mkdir()
+        r = subprocess.run(["/bin/bash", str(nod / "install.sh")], env={"HOME": str(h0), "PATH": "/usr/bin:/bin", "TERM": "dumb",
+                           "MOVIAN_DEVKIT_BASE_URL": f"file://{rel}"},
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        ok("a pin with no release digests: download refused clearly, nothing fetched or installed",
+           (r.returncode, "no release digest" in r.stderr and "--devkit-src" in r.stderr, "Downloading" in r.stdout, list(h0.iterdir())),
+           (1, True, False, []))
         h4 = tmp / "dl-bad"; h4.mkdir()
         rc, out, err = dl(h4, f"file://{evil}")
         ok("wrong sha256: exit 1, names the mismatch, HOME still empty", (rc, "sha256" in err and "--devkit-src" in err and "--no-devkit" in err, list(h4.iterdir())), (1, True, []))

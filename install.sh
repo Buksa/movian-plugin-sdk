@@ -89,7 +89,9 @@ if [ -z "$devkit" ] && [ -z "$devkit_src" ] && [ -z "$no_devkit" ]; then
   hint="  fix: ./install.sh --devkit /abs/path/to/mdev, ./install.sh --devkit-src DIR (needs Go), or ./install.sh --no-devkit"
   plat="$(devkit_platform)" || { echo "error: no DevKit release for $(uname -s)/$(uname -m)" >&2; echo "$hint" >&2; exit 1; }
   var="MOVIAN_DEVKIT_PIN_SHA256_${plat//-/_}"; want="${!var:-}"
-  [ -n "$want" ] || { echo "error: lib/devkit.pin has no sha256 for $plat" >&2; echo "$hint" >&2; exit 1; }
+  [ -n "$want" ] || {
+    echo "error: lib/devkit.pin has no release digest for $MOVIAN_DEVKIT_PIN_VERSION on $plat: this pin has no verified release, so nothing is downloaded" >&2
+    echo "$hint" >&2; exit 1; }
   url="${MOVIAN_DEVKIT_BASE_URL:-https://github.com/Buksa/movian-devkit/releases/download/v$MOVIAN_DEVKIT_PIN_VERSION}/mdev-$plat"
   # The trap owns exactly this directory, on every exit path.
   build_dir="$(mktemp -d)"
