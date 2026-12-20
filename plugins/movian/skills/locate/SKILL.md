@@ -65,17 +65,19 @@ Run them from anywhere — a plugin repo, a subdirectory, any cwd:
 
 ```
 mdev doctor          # what core resolved, how, and whether it is usable
-mdev --help          # the DevKit's help (the old Python harness: `mdev py --help`)
-movian-lsp --stdio   # LSP over plugin .js and .view
+mdev --help          # the DevKit's help; no usable DevKit -> "DevKit required" (frozen legacy: `mdev py`)
+movian-lsp --stdio   # the DevKit's LSP over plugin .js and .view
 ```
 
 `mdev doctor` is the first thing to run when anything is wrong. It reports the
 resolved core and how it resolved, the binary's build time and version, the
 checkout's HEAD and how far it is behind `origin/movian6`, whether any C source
-is newer than the binary, whether the devtools set is complete, and the `devkit:`
+is newer than the binary, whether the artifacts that outlive the Python devtools are there
+(analyzer, metadata, smoke and preview fixtures; the Python harness is only reported as
+`legacy py:` present or absent), and the `devkit:`
 line (path and version of the pinned Go DevKit, or `not installed`; a version or
-sha256 that is not the pin is a failure) — then delegates to the core's own
-`mdev lsp doctor`. `mdev doctor --config FILE --target NAME` is the DevKit's own
+sha256 that is not the pin is a failure) — then runs the DevKit's `lsp doctor`.
+The `typefloor:` line is the SDK's own python3 check and is labelled as such. `mdev doctor --config FILE --target NAME` is the DevKit's own
 target-registry doctor, a different command.
 
 To point one session at a different core:
@@ -86,8 +88,9 @@ MOVIAN_CORE=/path/to/other/checkout mdev doctor
 
 ## Validation is presence, not freshness
 
-The shim checks only that the core exists, has `support/devtools/mdev`, and has
-an executable `build.debug/movian`. It never gates on the binary being current
+The shim checks only that the core exists, carries the C-source markers
+`support/configure.inc` and `src/prop/prop.h`, and has an executable
+`build.debug/movian`. A core without `support/devtools/mdev` (no Python harness) is valid. It never gates on the binary being current
 and never builds anything.
 
 This is deliberate. Plugin work edits JavaScript, which never invalidates the
@@ -100,8 +103,8 @@ Every failure names the offending path and the fix. The common ones:
 
 - **"no Movian core configured"** — neither `MOVIAN_CORE` nor the config file is
   set. Create `~/.config/movian-sdk/config.json` with the core path.
-- **"has no support/devtools/mdev"** — five different causes, and the second
-  line of the message says which. Read it rather than assuming the path is
+- **"has no support/configure.inc"** (or `src/prop/prop.h`) — causes differ, and the
+  second line of the message says which. Read it rather than assuming the path is
   wrong:
   - **no explanatory line, only the generic `fix:`** — the path is not a git
     work tree, so there was nothing further to determine. Point somewhere
@@ -110,9 +113,6 @@ Every failure names the offending path and the fix. The common ones:
     is some other project. The markers are `support/configure.inc` **and**
     `src/prop/prop.h` in HEAD, together: a bare C project with `src/main.c`
     is not enough, and neither marker alone is. Point somewhere else.
-  - *"it IS a Movian checkout — on `<branch>` @ `<sha>`, a revision without
-    it"* — the path is right and the **revision** is old. Update that checkout,
-    or point at one whose revision carries `support/devtools/mdev`.
   - *"this revision DOES carry it — the working-tree copy is missing"* — a
     deleted file, or a sparse checkout that excludes `support/`. Restore it
     with the command the message prints, **including its `cd`** — it names the
@@ -120,7 +120,7 @@ Every failure names the offending path and the fix. The common ones:
     repository:
     **Paste the locator's own command — do not retype it from here.** It
     chooses the source deliberately:
-    `git checkout --ignore-skip-worktree-bits -- support/devtools/mdev`
+    `git checkout --ignore-skip-worktree-bits -- support/configure.inc`
     restores from the index and keeps a staged modification, while
     `git checkout HEAD --ignore-skip-worktree-bits -- ...` appears only when
     the index has lost the path (a `git rm --cached`). Adding `HEAD` yourself
@@ -143,12 +143,14 @@ Every failure names the offending path and the fix. The common ones:
   and breaks every checkout that shares it, and the breakage surfaces elsewhere
   long after the command that caused it.
 
-- **`mdev lsp doctor` reports `movian-analyze` missing** (or `mdev check views|js` exits 2 naming it) — that target is not
+- **`mdev lsp doctor` or `mdev doctor` reports `movian-analyze` missing** (or `mdev check views|js` exits 2 naming it) — that target is not
   part of the default build. Add it: `make BUILD=debug -j$(nproc) movian-analyze`.
 
 ## Editor and agent intelligence
 
-`movian-lsp` serves both `.view` and plugin `.js`. A plugin repo enables it with
+`movian-lsp` (the DevKit's LSP; `mdev lsp --stdio` is the same server) serves both `.view` and
+plugin `.js`. Run in a core checkout it uses that checkout's analyzer; elsewhere, the designated
+core. A plugin repo enables it with
 one file at its root, `.lsp.json`:
 
 ```json
@@ -171,15 +173,14 @@ as the root marker scopes it to plugin repos rather than any git checkout.
 Confirm it took: an OMP session in the repo lists `movian-lsp .view .js` under
 LSP Servers instead of `No LSP servers`.
 
-Claude Code gets `.view` diagnostics from the `movian` plugin's own `.lsp.json`, which runs
-`mdev kit lsp --stdio` (the DevKit server; `.js` is deliberately not mapped, it would take
-every JS project). Claude Code starts `mdev` by name, so the shim directory (default
+Claude Code gets `.view` diagnostics only: the `movian` plugin's own `.lsp.json` runs
+`mdev kit lsp --stdio` and maps `.view` alone (`.js` is deliberately not mapped, it would take
+every JS project). Standalone `movian-lsp` covers `.view` **and** `.js`. Claude Code starts `mdev` by name, so the shim directory (default
 `~/.local/bin`, or `MOVIAN_SDK_BINDIR`) must be on the `PATH` of the Claude Code process.
 `./install.sh --fix-path` only edits `~/.bashrc`; it cannot change a process that is already
 running, and a GUI or non-Bash launcher need not read that file. (Re)start Claude Code from
 an environment whose `PATH` contains that directory. The right commands are
-`mdev kit lsp --stdio` (DevKit) or `movian-lsp --stdio` (Python); plain `mdev lsp` is the
-Python mdev, whose only subcommand is `doctor`, so `mdev lsp --stdio` exits 2 with a usage error.
+`mdev lsp --stdio`, `mdev kit lsp --stdio` or `movian-lsp --stdio`; all run the DevKit server.
 
 ## Installing the shims
 
@@ -196,10 +197,10 @@ This writes `~/.local/bin/mdev`, `~/.local/bin/movian-lsp`,
 
 ### The Go DevKit (`mdev run/open/shot/...`)
 
-The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version
-`0.2.0-dev.10`, commit `6e7d0dd`), kept off `PATH` at
-`~/.local/lib/movian-sdk/devkit/mdev`. A plain `./install.sh` downloads that release
-(sha256-checked); to use a local binary or a checkout instead:
+The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: version and commit), kept off `PATH` at
+`~/.local/lib/movian-sdk/devkit/mdev`. A plain `./install.sh` downloads the pinned release
+(sha256-checked) when the pin carries release digests; a pin without a release refuses and says so.
+To use a local binary or a checkout instead:
 
 ```
 ./install.sh /abs/path/to/movian/checkout --devkit-src /abs/path/to/movian-devkit   # builds the pinned commit (needs Go; GOTOOLCHAIN=go1.23.12)
@@ -208,9 +209,8 @@ The skills' `mdev` commands run the **pinned Go DevKit** (`lib/devkit.pin`: vers
 
 A wrong version is refused and installs nothing (`tests/devkit_shim_selftest.py`).
 **The DevKit is a prerequisite.** Without a usable one `mdev run|stop|open|key|shot|log|props|reload|watch|preview|smoke`
-exit 1 with the install command and the pointer to `mdev py <cmd>` (the core's Python
-mdev, Python syntax; `bin/mdev`, `devkit_require`), and `mdev doctor` fails with
-`devkit: NOT INSTALLED` (or the version mismatch). `types`/`viewdoc` keep their SDK path
-without one. Named
-sessions are Unix only (README, "Named background sessions"). `movian-lsp` always
-runs the core's Python LSP.
+exit 1 with the install command (`mdev lsp` and `--help` too; no Python fallback), and `mdev doctor` fails with
+`devkit: NOT INSTALLED` (or the version mismatch). `types`/`viewdoc` fall back to the SDK's own python3 scripts without one and say so on stderr.
+`mdev py` is the core's frozen legacy Python mdev, the only path into core Python; it refuses a
+core that no longer has `support/devtools/mdev`. Named
+sessions are Unix only (README, "Named background sessions"). `movian-lsp` needs the DevKit too.

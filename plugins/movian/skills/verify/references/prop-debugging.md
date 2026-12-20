@@ -197,9 +197,8 @@ witness) or `--config FILE --target NAME` with a witness. The named `--gc` form 
 SOURCE-VERIFIED only, not run. (`agent snapshot --name dev --full --output F` and `mdev diag --base-url URL --output F`
 were run on dev.8.) `$port` is the `port` in `mdev session --name dev`
 (`port:0` = unknown). The older Python form
-(`python3 -m mdevlib.movian_agent|movian_diag_snapshot` from the core's
-`support/devtools/`, port from `/tmp/mdev/<name>/state.json`) belongs to `mdev py`
-sessions only. The DevKit commands
+(`python3 -m mdevlib.movian_agent|movian_diag_snapshot`, port from
+`/tmp/mdev/<name>/state.json`) is historical: frozen legacy, gone from a Python-free core. The DevKit commands
 record structured page props, subscriber anchors, context counts, and
 optional GC deltas without embedding full raw logs or response bodies.
 

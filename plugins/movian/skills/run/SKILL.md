@@ -44,8 +44,8 @@ Mechanics only. **What counts as proof is a separate question** — see the
 
 `mdev` is the SDK's shim. **The pinned Go DevKit is a prerequisite** for everything
 below: without a usable one these commands exit 1 with the install hint (`movian:locate`).
-The core's old Python mdev stays reachable as `mdev py <cmd>`, but with its own syntax
-(differences are marked "Python only"). Check with `mdev doctor` (the `devkit:` line;
+The core's Python mdev is frozen legacy: `mdev py <cmd>` reaches it only where the core still has
+one, with its own syntax and state ("Python only" below); do not use it for new work. Check with `mdev doctor` (the `devkit:` line;
 absent or stale fails it). Evidence tags below are runs of
 `0.2.0-dev.8`–`0.2.0-dev.10` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source; the DevKit
 is a development preview, not a complete replacement for the Python mdev
@@ -190,13 +190,27 @@ supervisor died, `mdev stop --name N` gives recovery guidance; if the session st
 passes its witness, `mdev key --name N Quit` ends it. Do not bypass the lease with
 a raw port, and do not delete `owner.lock` (README "Session security").
 
-## Not in the DevKit (use `mdev py ...`, the core's Python mdev)
+## Moving from the Python mdev
 
-`reload --shot`, `--force`, the Python `run`'s "coexisting with foreign movian" note (the DevKit printed none), the GDB
-helpers (`PYTHON-PORT.md`: "Embedded GDB helpers — not ported"), and the Python
-`mdevlib` modules (`movian_agent`, `x11_keypress.py`). `mdev py` keeps its state
-under `/tmp/mdev/<name>/` and does not see DevKit sessions. `mdev x11 key|move|drag|wheel`
-is the DevKit's input helper (needs `xdotool`; `docs/PYTHON-PORT.md`, X11 row).
+Breaks to expect when an old note or script says otherwise (`docs/PYTHON-PORT.md`):
+
+- **State root:** `<UserConfigDir>/movian-devkit/sessions/<name>/`, not the Python mdev's `/tmp/mdev/<name>/`.
+  Python sessions are not migrated and `mdev py` does not see DevKit sessions.
+- **No `run --force`:** `mdev stop --name N`, then `mdev run --name N ...`.
+- **No `reload --shot`:** `mdev reload --name N`, then `mdev shot --name N`.
+- **`preview` starts nothing:** it needs a session from `mdev run --name N -p .` with the helper loaded.
+- **Default shot name:** with no `--out`, a timestamped PNG in the session directory
+  (`--if-changed`: a stable name there).
+- **Flags and JSON differ:** flags go before positional arguments; do not parse the Python output shapes.
+
+**GDB** (Linux; needs an external Python-enabled `gdb`): `mdev gdb capture --name N --core DIR
+[--display :N]`, `mdev gdb analyze EVENTS.jsonl` (offline), `mdev gdb scenario s3|s4 --name N
+[--display :N]`. A failed named `smoke run` keeps a private failure transcript with bounded
+log and state (`--out-dir`; plus a GDB dump with `--gdb-collector`).
+
+**Input:** `mdev x11 key|move|drag|wheel --display :N` (needs `xdotool`; the display you chose,
+not an ambient one). It proves delivery to X11, not that Movian focused or acted: focus
+semantics (`isFocused`, list cursor) are unverified, so confirm with `props` or `shot`.
 
 ## When there is no built core
 

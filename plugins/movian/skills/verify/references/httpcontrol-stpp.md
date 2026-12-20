@@ -25,7 +25,7 @@ The DevKit has the agent-oriented commands natively (`mdev agent`, `mdev stpp`,
 mutations and emit structured JSON. `--name NAME` selects a session started with
 `mdev run --name NAME` (`movian:run`); `--base-url` is accepted by read-only
 options only. The Python `mdevlib.movian_agent` modules in the core are the older
-form (`mdev py` era); the spelling `movian_agent open|action|prop` was dropped in the
+form (frozen legacy, absent from a Python-free core); the spelling `movian_agent open|action|prop` was dropped in the
 DevKit — use `mdev open`, `mdev key`, `mdev props`.
 
 Broad snapshot (`agent snapshot` accepts `--name`; run, dev.8):

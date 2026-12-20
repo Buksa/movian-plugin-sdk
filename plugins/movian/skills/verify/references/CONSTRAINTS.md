@@ -50,7 +50,7 @@ launching or interpreting Movian plugin smokes.
 
 - Do not use `/api/input/action/<Action>` as proof of visible keyboard focus
   or flat-skin highlight. Use real X11 keypresses
-  (`support/devtools/mdevlib/x11_keypress.py`) for visual focus smokes.
+  (`mdev x11 key --display :N <Key>`, needs `xdotool`) for visual focus smokes.
 - Do not launch Movian with the same direct route that a timing harness
   later opens through `/api/open`; that executes the route twice and skews
   requests.

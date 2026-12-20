@@ -77,7 +77,7 @@ tables and exits nonzero on drift. It compares names only, in both directions:
 an attribute or expression function present in the core but undocumented here
 (`missing-from-doc`), and one documented here that this core does not implement
 (`gone-from-source`). The core side comes from `generated/movian-metadata.json`,
-so run the core's `support/devtools/metadata/gen.py --check` first before
+so run the core's `support/devtools/metadata/gen.py --check` (the metadata producer, which stays) first before
 reading `gone-from-source` as a doc bug — a stale artifact looks the same.
 
 ## Fast static check: `mdev check views`
@@ -305,8 +305,7 @@ runtime-verified log examples. Two documented limits:
 - it does **not** make the visual list cursor appear. The row highlight needs real
   GLW keyboard mode, which `/api/input/action/<Action>` does not enable because
   those events are not keypresses. A screenshot that must show the cursor needs a
-  real X11 keypress — `mdev x11 key --display :N <Key>` (DevKit, needs `xdotool`) or the core's
-  `mdevlib/x11_keypress.py` under `mdev py`.
+  real X11 keypress — `mdev x11 key --display :N <Key>` (needs `xdotool`; focus semantics unverified, check with `props` or `shot`).
 
 ## Skin overrides
 
