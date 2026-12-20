@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -32,6 +33,9 @@ class Pagination(unittest.TestCase):
         manifest = json.loads((demo / 'plugin.json').read_text())
         self.assertTrue((demo / manifest['file']).is_file())
         self.assertEqual(len(list((demo / 'views').glob('grid_video_content_*.view'))), 4)
+        for view in (demo / 'views').glob('*.view'):
+            for include in re.findall(r'^\s*#include "([^"]+)"', view.read_text(), re.M):
+                self.assertTrue((view.parent / include).is_file(), f'{view.name}: missing {include}')
         # Only substitute M7's page and property bindings, not the generated pager.
         subprocess.run(['node', '-e', """
 const assert = require('assert');

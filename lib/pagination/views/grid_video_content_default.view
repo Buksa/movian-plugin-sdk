@@ -1,23 +1,16 @@
-// Keep the flat skin's standard rectangular release cards and navigation.
+// Let the flat skin select the card for each item type.
 #import "skin://theme.view"
 #import "skin://styles/style_grid.view"
 
 widget(container_z, {
   widget(array, {
     id: "scrollable";
-    margin: [1em, 0, 1em, 0];
+    margin: [1em, 3.4em, 1em, 0.4em];
     Xspacing: 0.5em;
     Yspacing: 0.5em;
     childTilesX: select($ui.aspect > 1, 5, 2);
-    childTilesY: 4;
+    childTilesY: select($ui.aspect > 1.2, 3, 4);
     chaseFocus: true;
-    navWrap: true;
-    clipOffsetTop: 3em;
-    scrollThresholdTop: 4em;
-    scrollThresholdBottom: $ui.universeBottomHeight;
-    clipOffsetBottom: $ui.universeBottomHeight;
-    clipAlpha: 0.2;
-    clipBlur: 1;
     #include "catalog_demand.view"
     cloner($self.model.nodes, loader, {
       delta($parent.model.hoveredCard, select(isHovered(), cloneIndex() + 1, 0));
@@ -30,7 +23,7 @@ widget(container_z, {
     });
     fireEvent(deliverEvent($self.eventSink, "GridReady"));
   });
-  ScrollBar("scrollable", 3em, $ui.universeBottomHeight);
+  ScrollBar("scrollable", 3em, 0);
   widget(container_y, {
     align: top;
     PageHeader($self.model.metadata.title);

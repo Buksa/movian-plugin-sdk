@@ -266,6 +266,36 @@ test('the default M7 renderer counts unique destinations and stops repeated page
     assert.deepStrictEqual(titles, ['One']);
 });
 
+test('one new URL near the end re-arms pagination without another focus change', function () {
+    var move, more, page = {
+        model: {}, metadata: {},
+        onEvent: function () {},
+        appendItem: function () {},
+        haveMore: function (value) { more = value; }
+    };
+    pagination.attach(page, {
+        prop: {
+            isZombie: function () { return false; },
+            subscribeValue: function (_, cb) { move = cb; }
+        },
+        loadPage: function (number, done) {
+            var items = [];
+            for (var id = 1; id <= 24 + number; id++) items.push({url: 'card:' + id});
+            done(null, {items: items, hasMore: number < 3});
+        }
+    });
+    move(2 + page.entries);
+    assert.strictEqual(more, true);
+    more = false;
+    page.asyncPaginator();
+    assert.strictEqual(page.entries, 26);
+    move(2 + page.entries);
+    assert.strictEqual(more, true);
+    page.asyncPaginator();
+    assert.strictEqual(page.entries, 27);
+    assert.strictEqual(more, false);
+});
+
 test('renders an error and stops after a failed page load', function () {
     var h = harness();
     var failure = new Error('network down');

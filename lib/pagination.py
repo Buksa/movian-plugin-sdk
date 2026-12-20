@@ -17,7 +17,7 @@ def main():
     source = Path(__file__).resolve().with_name('pagination')
     names = ['lib/pagination.js', 'views/catalog_demand.view']
     if not args.custom_view:
-        names.append('views/grid_video_switcher.view')
+        names.extend(['views/grid_video_switcher.view', 'views/catalog_grid.view'])
         names.extend('views/grid_video_content_' + style + '.view'
                      for style in ('default', 'minimal', 'optimal', 'netflix'))
     if args.demo:

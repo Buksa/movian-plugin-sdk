@@ -8,7 +8,7 @@ Run the SDK shim, not `mdev kit`. `mdev pagination --help` should list both mode
 
 | Goal | Command | Files written under DIR |
 | --- | --- | --- |
-| New grid | `mdev pagination DIR` | `lib/pagination.js`, `views/catalog_demand.view`, `views/grid_video_switcher.view` and four `views/grid_video_content_*.view` layouts |
+| New grid | `mdev pagination DIR` | `lib/pagination.js`, `views/catalog_demand.view`, `views/grid_video_switcher.view`, `views/catalog_grid.view` and four `views/grid_video_content_*.view` layouts |
 | Existing design | `mdev pagination --custom-view DIR` | Only the JS and the GLW demand include; wire them below |
 | Offline example | `mdev pagination --demo DIR` | New grid plus `plugin.json` and `main.js`. Requires a new or empty directory. |
 
@@ -37,6 +37,15 @@ For a custom grid substitute its `.view` path. `attach` starts page 1, owns `pag
 - For a cursor provider, map page numbers to cursors per opening. Keep the cursor for retries of the same number. Reject repeated cursors and untrusted next URLs at the provider. Never let a stale callback advance a shared cursor. Do not add a second prefetch loop.
 - Optional `render(page, items)` appends the unique records and returns the number appended; it does **not** increment `page.entries`. By default the module calls `page.appendItem` for each record.
 - The pager buffers at most one page. Scrolling joins a pending request. A 15-second watchdog retires the callback, not the HTTP transfer. A speculative failure permits a foreground attempt; a normal error stops pagination. A timeout allows retry of the same number. Three consecutive pages with no additions stop the listing.
+
+## Built-in layouts
+
+Use `mdev key --name pagerdemo ChangeView` to cycle through the native flat skin,
+compact tiles, artwork with a separate title, and large tiles with a caption overlay.
+The three custom layouts share `catalog_grid.view`. Change density in the layout
+files, not by forcing a height on the artwork. Test with long titles, missing icons
+and both landscape and portrait artwork. Leave horizontal wrapping off so edge
+navigation reaches the menus.
 
 ## Custom grid
 

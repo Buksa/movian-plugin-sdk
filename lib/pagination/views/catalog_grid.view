@@ -1,0 +1,63 @@
+#import "skin://theme.view"
+
+widget(container_y, {
+  PageHeader($self.model.metadata.title);
+  widget(container_z, {
+    weight: 1;
+    filterConstraintY: true;
+    margin: [0, 0.4em, 0, 0.4em];
+    widget(array, {
+      id: "scrollable";
+      margin: [1em, 0, 1em, 0];
+      childTilesX: $view.columns;
+      childTilesY: $view.rows;
+      Xspacing: 0.6em;
+      Yspacing: 0.6em;
+      chaseFocus: true;
+      #include "catalog_demand.view"
+      cloner($self.model.nodes, container_z, {
+        delta($parent.model.hoveredCard, select(isHovered(), cloneIndex() + 1, 0));
+        focusable: 1;
+        filterConstraintY: true;
+        onEvent(activate, navOpen($self.url), $self.url);
+        onEvent(copy, deliverRef($core.clipboard.setFromItem, $self));
+        onEvent(itemMenu, eventWithProp(videoInfo, $self), $self.type == "video");
+        $clone.highlight = isNavFocused() || isHovered();
+        widget(quad, {
+          color: select($clone.highlight, [0.38, 0.78, 1], [0.16, 0.17, 0.19]);
+        });
+        widget(container_z, {
+          margin: 0.12em;
+          widget(quad, { color: [0.08, 0.09, 0.11]; });
+          widget(image, {
+            margin: [0, 0, 0, select($view.overlayCaption, 0, select($view.compact, 1.4em, 2.6em))];
+            source: $self.metadata.icon ?? "skin://icons/ic_folder_48px.svg";
+            color: select($clone.highlight, 1, 0.8);
+          });
+          widget(container_y, {
+            // A fixed caption alone would set the entire array row height.
+            space(1);
+            widget(container_z, {
+              height: select($view.compact, 1.4em, 2.6em);
+              widget(quad, {
+                color: select($clone.highlight, [0.08, 0.27, 0.41], [0.11, 0.12, 0.15]);
+                alpha: select($view.overlayCaption, 0.88, 1);
+              });
+              widget(label, {
+                padding: [0.35em, 0];
+                caption: $self.metadata.title;
+                maxlines: select($view.compact, 1, 2);
+                ellipsize: true;
+                align: center;
+                size: select($view.compact, 0.78em, 0.9em);
+                bold: $clone.highlight;
+              });
+            });
+          });
+        });
+      });
+      fireEvent(deliverEvent($self.eventSink, "GridReady"));
+    });
+    ScrollBar("scrollable");
+  });
+});
