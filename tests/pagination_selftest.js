@@ -267,6 +267,57 @@ test('the default M7 renderer counts unique destinations and stops repeated page
     assert.deepStrictEqual(titles, ['One']);
 });
 
+test('an empty first page immediately loads cards and clears the empty-state error', function () {
+    var calls = [];
+    var page = {
+        model: {}, metadata: {},
+        onEvent: function () {},
+        appendItem: function (url) { page.rendered.push(url); },
+        rendered: [],
+        haveMore: function (value) { page.more = value; }
+    };
+    pagination.attach(page, {
+        prop: {
+            isZombie: function () { return false; },
+            subscribeValue: function () {}
+        },
+        loadPage: function (number, done) {
+            calls.push(number);
+            if (number === 1) done(null, {items: [], hasMore: true});
+            else done(null, {items: [{url: 'card:one'}], hasMore: false});
+        }
+    });
+
+    assert.deepStrictEqual(calls, [1, 2]);
+    assert.deepStrictEqual(page.rendered, ['card:one']);
+    assert.strictEqual(page.entries, 1);
+    assert.strictEqual(page.metadata.error, '');
+    assert.strictEqual(page.more, false);
+});
+
+test('three empty pages stop without requesting a fourth', function () {
+    var calls = [];
+    var page = {
+        model: {}, metadata: {},
+        onEvent: function () {},
+        appendItem: function () {},
+        haveMore: function (value) { page.more = value; }
+    };
+    pagination.attach(page, {
+        prop: {
+            isZombie: function () { return false; },
+            subscribeValue: function () {}
+        },
+        loadPage: function (number, done) {
+            calls.push(number);
+            done(null, {items: [], hasMore: true});
+        }
+    });
+
+    assert.deepStrictEqual(calls, [1, 2, 3]);
+    assert.strictEqual(page.more, false);
+});
+
 test('one new URL near the end re-arms pagination without another focus change', function () {
     var move, more, page = {
         model: {}, metadata: {},
