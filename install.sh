@@ -89,7 +89,9 @@ if [ -z "$devkit" ] && [ -z "$devkit_src" ] && [ -z "$no_devkit" ]; then
   hint="  fix: ./install.sh --devkit /abs/path/to/mdev, ./install.sh --devkit-src DIR (needs Go), or ./install.sh --no-devkit"
   plat="$(devkit_platform)" || { echo "error: no DevKit release for $(uname -s)/$(uname -m)" >&2; echo "$hint" >&2; exit 1; }
   var="MOVIAN_DEVKIT_PIN_SHA256_${plat//-/_}"; want="${!var:-}"
-  [ -n "$want" ] || { echo "error: lib/devkit.pin has no sha256 for $plat" >&2; echo "$hint" >&2; exit 1; }
+  [ -n "$want" ] || {
+    echo "error: lib/devkit.pin has no release digest for $MOVIAN_DEVKIT_PIN_VERSION on $plat: this pin has no verified release, so nothing is downloaded" >&2
+    echo "$hint" >&2; exit 1; }
   url="${MOVIAN_DEVKIT_BASE_URL:-https://github.com/Buksa/movian-devkit/releases/download/v$MOVIAN_DEVKIT_PIN_VERSION}/mdev-$plat"
   # The trap owns exactly this directory, on every exit path.
   build_dir="$(mktemp -d)"
@@ -208,12 +210,11 @@ if [ -n "$core" ]; then
   # named. Without this a new user following the documented setup with a
   # genuine Movian checkout on an older revision is told it is "not a Movian
   # checkout" and never reaches the shim that would have said otherwise.
-  [ -e "$core/support/devtools/mdev" ] || {
-    . "$here/lib/locate.sh"
-    echo "error: $(movian_sdk_shquote "$core") has no support/devtools/mdev" >&2
-    movian_sdk_explain_missing_mdev "$core"
+  if marker="$(movian_sdk_core_missing_marker "$core")"; then
+    echo "error: $(movian_sdk_shquote "$core") has no $marker" >&2
+    movian_sdk_explain_missing_marker "$core" "$marker"
     exit 1
-  }
+  fi
   printf '{\n  "core": "%s"\n}\n' "$core" > "$config"
   echo "  wrote $config -> $core"
 elif [ -f "$config" ]; then

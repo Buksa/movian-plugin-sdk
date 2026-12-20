@@ -201,8 +201,7 @@ which only an actual `EVENT_KEYPRESS`-flagged input event turns on.
 Driving the UI via `/api/input/action/<Action>` (what `mdev key` does) will
 not visibly highlight the row — those are synthetic action deliveries,
 not keypresses. A screenshot that must show the highlight needs a real
-X11 keypress (`mdev x11 key --display :N <Key>`, or the Python
-`support/devtools/mdevlib/x11_keypress.py`), per this skill's own `--debug-glw` section.
+X11 keypress (`mdev x11 key --display :N <Key>`, needs `xdotool`), per this skill's own `--debug-glw` section.
 
 ## Loader / include composition
 

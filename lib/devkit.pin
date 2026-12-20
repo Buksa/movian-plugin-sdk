@@ -1,10 +1,10 @@
 # The DevKit this SDK is tested with. Sourced by lib/devkit.sh and install.sh.
 # VERSION is compared with the first `mdev --version` word after "mdev ".
-# SHA256_<os>_<arch>: sha256 of that release asset (the release's SHA256SUMS). install.sh checks a
+# MOVIAN_DEVKIT_PIN_SHA256_<os>_<arch>: sha256 of that release asset (the release's SHA256SUMS). install.sh checks a
 # downloaded asset against it; devkit_check re-checks only a binary marked as a release download.
-MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.10
-MOVIAN_DEVKIT_PIN_COMMIT=6e7d0dda94df13eb14bfe73bf7e8caa93d1099e4
-MOVIAN_DEVKIT_PIN_SHA256_linux_amd64=d582f7e49d454cf7c5ffef93bea05d1516bd5b6e1b3884535f3b671aa508d94d
-MOVIAN_DEVKIT_PIN_SHA256_linux_arm64=4b897eacabcc13aeae84268dbda32cc7de20c823d7825b46029523e644759d83
-MOVIAN_DEVKIT_PIN_SHA256_darwin_amd64=b88b2247d0994e4eacaeaa155253fc93727c14dfe6f175df69dc50692372ce21
-MOVIAN_DEVKIT_PIN_SHA256_darwin_arm64=b9322412f996703dad5cb4766841796e01ed50f163984bc28fcabb3c287715d9
+MOVIAN_DEVKIT_PIN_VERSION=0.2.0-dev.18
+MOVIAN_DEVKIT_PIN_COMMIT=57b68e0394848d31131ddff83f369b413013823e
+MOVIAN_DEVKIT_PIN_SHA256_linux_amd64=6a456a30c06fb9ab1fad6bd8c2147ba80bc498733f2e405c87481ca7afc9747d
+MOVIAN_DEVKIT_PIN_SHA256_linux_arm64=9669d8aed95bd2b59d70f45ed8411b47aea2032279000f01a6de20eb335eb583
+MOVIAN_DEVKIT_PIN_SHA256_darwin_amd64=89cf31d9514e51376825a0e3727e230f2683403d0a4ff73e8d1fa6d069247dc3
+MOVIAN_DEVKIT_PIN_SHA256_darwin_arm64=396a4a0639bd7292378d0eca501cddaa2be290ffa8788dc3c2a07b456c90bc6c

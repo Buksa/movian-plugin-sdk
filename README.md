@@ -46,11 +46,13 @@ Contributions, improvements, and feedback are welcome.
 (`run stop open key shot log props reload watch preview smoke`, `probe prop session agent diag stpp metadata x11 legacy ...`):
 since DevKit 0.2.0-dev.5 an attached command takes `--name NAME` and finds the session, log and
 witness itself (`docs/PYTHON-PORT.md`, "Changes (0.2.0-dev.5)"; README "Named background sessions").
-**The DevKit is required for the skills' names** (`run stop open key shot log props reload watch preview smoke`):
-without a usable pinned DevKit they exit 1 with the install command and the hint that the old harness is
-`mdev py <cmd>` with Python syntax (`bin/mdev`, `devkit_require`; `tests/devkit_shim_selftest.py`, "REQUIRE the
-DevKit"). `mdev doctor` fails (rc 1) when it is absent or stale. `lsp` always stays Python. Reach either explicitly:
-`mdev py ...` (Python, frozen), `mdev kit ...` (DevKit). `types` and `viewdoc` go to the DevKit
+**The DevKit is required** for the skills' names, `lsp`, `--help` and every other name:
+without a usable pinned DevKit they exit 1 with the install command (`bin/mdev`, `devkit_require`;
+`tests/devkit_shim_selftest.py`, "REQUIRE the DevKit"). `mdev doctor` fails (rc 1) when it is absent or
+stale. A core needs no Python devtools: it is recognised by `support/configure.inc` + `src/prop/prop.h`
+(`tests/no_core_python_selftest.py`). `mdev py ...` is the core's frozen legacy Python mdev, the only path
+into core Python, and refuses a core that no longer has it; `mdev kit ...` runs the DevKit explicitly.
+`movian-lsp` runs the DevKit's LSP. `types` and `viewdoc` go to the DevKit
 unchanged, which resolves the core's artifacts itself (`cmd/mdev/core.go:18-31`; checked: same result
 as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `--refs` to `viewdoc`,
 which the DevKit finds only through `MOVIAN_SDK_ROOT`. `mdev doctor` stays the SDK's; with `--config` it
@@ -58,7 +60,7 @@ is the DevKit's.
 
 Install the DevKit. A plain `./install.sh` downloads the pinned release asset for your OS/arch
 ([movian-devkit](https://github.com/Buksa/movian-devkit) releases; Linux/macOS, amd64/arm64; needs curl or wget),
-checks its sha256 against `lib/devkit.pin`, and only then installs anything. A mismatch, no network or an
+checks its sha256 against `lib/devkit.pin`, and only then installs anything. A pin without release digests makes this default refuse clearly: use `--devkit` or `--devkit-src`. A mismatch, no network or an
 unsupported platform exits 1 and installs nothing, naming the alternatives:
 
 ```

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# mdev shim — the one mdev on PATH. Routing (movian-plugin-sdk step 3):
-#   the skills' subcommands (run stop open key shot log props reload watch preview smoke)
-#   -> the pinned Go DevKit (it resolves a session by --name since 0.2.0-dev.5); without a
-#   usable one they exit 1 with the install hint, never a silent Python fallback;
-#   `lsp` -> always Python; `py ARGS` -> Python explicitly; `kit ARGS` -> DevKit explicitly;
-#   `doctor`, `core`, `types`, `viewdoc`, `pagination` -> handled here; every other name
-#   (probe prop session agent diag stpp metadata x11 legacy ...) -> DevKit when one is
-#   installed, else Python as before. -h/--help always reach Python (the skills' harness help).
+# mdev shim -- the one mdev on PATH. Routing (movian-plugin-sdk step 6):
+#   the skills' subcommands (run stop open key shot log props reload watch preview smoke lsp)
+#   and every other name (probe prop session agent diag stpp metadata x11 gdb ...)
+#   -> the pinned Go DevKit, which resolves a session by --name; without a usable one they
+#   exit 1 with the install hint. There is no silent Python fallback anywhere.
+#   `kit ARGS` -> the DevKit explicitly; `-h|--help` -> the DevKit's help (DevKit required);
+#   `pagination` -> SDK templates, independent of the core and DevKit;
+#   `core`, `doctor`, `types`, `viewdoc` -> answered here (types and viewdoc fall back to the
+#   SDK's own Python scripts, and say so, when no DevKit is usable);
+#   `py ARGS` -> the core's FROZEN legacy Python mdev: the only path into core Python, and it
+#   fails clearly when the core no longer has support/devtools/mdev.
 # Contract: movian-plugin-sdk#3. Stood up by movian-plugin-sdk#12.
 set -euo pipefail
 
@@ -34,7 +37,7 @@ fi
 
 # `mdev core` prints the resolved core root and nothing else, so docs and scripts
 # can reach into the checkout from a plugin repo:
-#   (cd "$(mdev core)/support/devtools" && python3 -m mdevlib.movian_agent ...)
+#   (cd "$(mdev core)/generated" && ls)
 if [ "${1:-}" = "core" ]; then
   movian_sdk_locate || exit 1
   printf '%s\n' "$MOVIAN_SDK_CORE"
@@ -58,6 +61,7 @@ if [ "${1:-}" = "types" ]; then
   # Since dev.5 the DevKit resolves --dts from the core itself (MOVIAN_CORE, then the SDK
   # config: the same two sources as movian_sdk_locate; cmd/mdev/core.go), so pass nothing.
   if devkit_usable; then devkit_exec types "$@"; fi
+  echo "mdev types: no usable DevKit; using the SDK's python3 fallback (lib/typefloor.py)" >&2
   src="$MOVIAN_SDK_CORE/generated/movian-api.d.ts"
   out="types/movian-api.d.ts"
   mode="link"
@@ -118,14 +122,15 @@ if [ "${1:-}" = "viewdoc" ]; then
     # MOVIAN_SDK_ROOT in its environment, so keep passing it.
     devkit_exec viewdoc --refs "$refs" "$@"
   fi
+  echo "mdev viewdoc: no usable DevKit; using the SDK's python3 fallback (lib/viewdoc.py)" >&2
   exec python3 "$MOVIAN_SDK_LIB/viewdoc.py" \
     --metadata "$MOVIAN_SDK_CORE/generated/movian-metadata.json" \
     --refs "$refs" "$@"
 fi
 
-# `mdev doctor` is answered HERE, not by the core: the locator facts (which core,
-# how it resolved) are the shim's knowledge. The core's own `mdev lsp doctor`
-# stays untouched and is delegated to at the end.
+# `mdev doctor` is answered HERE: the locator facts (which core, how it resolved) are the
+# shim's knowledge. It checks the artifacts that outlive the core's Python devtools and ends
+# with the DevKit's own `lsp doctor`.
 # With --config it is the DevKit's target-registry doctor and goes through.
 if [ "${1:-}" = "doctor" ]; then
   case " $* " in *" --config "*|*" -config "*|*" --config="*|*" -config="*) devkit_exec "$@" ;; esac
@@ -159,12 +164,21 @@ if [ "${1:-}" = "doctor" ]; then
     fi
   fi
 
-  for tool in mdev mdevlib metadata movian-lsp lsp analyze smokes viewpreview gdb; do
-    [ -e "$MOVIAN_SDK_CORE/support/devtools/$tool" ] || { echo "devtools:  MISSING $tool"; rc=1; }
+  # What the DevKit and the SDK read from the core and what outlives its Python devtools:
+  # the analyzer (binary and sources), the metadata producer, the smoke and preview fixtures.
+  for art in build.debug/movian-analyze support/devtools/analyze support/devtools/metadata \
+             support/devtools/smokes support/devtools/viewpreview; do
+    [ -e "$MOVIAN_SDK_CORE/$art" ] || { echo "artifacts: MISSING $art"; rc=1; }
   done
   # `|| true`: under `set -e` a false test as the last command of the branch
   # would abort the doctor here, skipping every check below it.
-  { [ "$rc" -eq 0 ] && echo "devtools:  complete"; } || true
+  { [ "$rc" -eq 0 ] && echo "artifacts: complete (analyzer, metadata, smoke and preview fixtures)"; } || true
+  # Informational, never a failure: the Python harness is frozen legacy, reachable only as `mdev py`.
+  if [ -e "$MOVIAN_SDK_CORE/support/devtools/mdev" ]; then
+    echo "legacy py: present (frozen; only 'mdev py ...' reaches it)"
+  else
+    echo "legacy py: absent (this core has no Python mdev; 'mdev py' will refuse)"
+  fi
 
   # The skills need the DevKit: absent, or present but not the pinned build, is a failure.
   if devkit_present; then
@@ -181,12 +195,12 @@ if [ "${1:-}" = "doctor" ]; then
   # artifact an author compiles against still catches anything (movian#183).
   dts="$MOVIAN_SDK_CORE/generated/movian-api.d.ts"
   if [ ! -f "$dts" ]; then
-    echo "typefloor: MISSING $dts"
+    echo "typefloor: MISSING $dts (SDK python3 fallback, not the DevKit)"
     rc=1
   else
     floor_rc=0
     floor="$(python3 "$MOVIAN_SDK_LIB/typefloor.py" --dts "$dts" 2>&1)" || floor_rc=$?
-    printf 'typefloor: %s\n' "$(printf '%s\n' "$floor" | head -1 | sed 's/^typefloor: //')"
+    printf 'typefloor: [SDK python3 fallback, not the DevKit] %s\n' "$(printf '%s\n' "$floor" | head -1 | sed 's/^typefloor: //')"
     if [ "$floor_rc" -ne 0 ]; then
       printf '%s\n' "$floor" | tail -n +2
       rc=1
@@ -233,38 +247,42 @@ if [ "${1:-}" = "doctor" ]; then
   fi
 
   echo
-  echo "--- core: mdev lsp doctor ---"
-  "$MOVIAN_SDK_CORE/support/devtools/mdev" lsp doctor || rc=$?
+  echo "--- DevKit: mdev lsp doctor ---"
+  if devkit_usable; then
+    (devkit_exec lsp doctor) || rc=$?
+  else
+    echo "lsp doctor: NOT RUN, no usable DevKit"
+    rc=1
+  fi
   exit "$rc"
 fi
 
 case "${1:-}" in
   kit) shift; devkit_exec "$@" ;;
-  py) shift ;;
-  run|stop|open|key|shot|log|props|reload|watch|preview|smoke)
-    # The DevKit is required: no silent Python fallback (`mdev py <cmd>` is the explicit one).
-    if devkit_usable; then devkit_exec "$@"; fi
-    devkit_require "$@" ;;
-  lsp) ;;
+  py) shift ;; # frozen legacy: handled below, the only path into core Python
   ""|-h|--help)
-    # The skills teach the DevKit's syntax, so show its help; the Python help stays one line away.
+    # The skills teach the DevKit's syntax: its help, or a clear requirement, never the Python help.
     if devkit_usable; then
       rc=0; (devkit_exec "${@:---help}") || rc=$?
-      echo "old harness: mdev py --help"
+      echo "frozen legacy (core Python, unmaintained): mdev py --help"
       exit "$rc"
     fi
-    movian_sdk_locate || exit 1
-    rc=0; "$MOVIAN_SDK_CORE/support/devtools/mdev" --help || rc=$?
-    echo "NOTE: the skills need the pinned DevKit (not usable here): ./install.sh --devkit FILE  or  --devkit-src DIR; this is the old Python harness help (mdev py ...)" >&2
-    exit "$rc" ;;
-  *) # session probe agent stpp diag ...: DevKit-only too; stale -> devkit_exec prints the mismatch
+    devkit_require "${1:---help}" ;;
+  *) # run stop open key shot log props reload watch preview smoke lsp session probe agent stpp diag ...:
+     # DevKit-only; stale -> devkit_exec prints the mismatch
     if devkit_present; then devkit_exec "$@"; fi
     devkit_require "$@" ;;
 esac
 
+# `mdev py ARGS`: the core's frozen Python mdev, if the core still has it.
 movian_sdk_locate || exit 1
+if [ ! -x "$MOVIAN_SDK_CORE/support/devtools/mdev" ]; then
+  echo "mdev py: core '$MOVIAN_SDK_CORE' has no support/devtools/mdev (the Python harness is frozen legacy and gone from this core)." >&2
+  echo "  fix: use the DevKit commands: mdev --help" >&2
+  exit 1
+fi
 
-# `mdev preview <view> [--fixture f]` and `mdev watch --dir <d>` absolutise a
+# `mdev py preview <view> [--fixture f]` and `mdev py watch --dir <d>` absolutise a
 # relative path against the CORE checkout, not the caller's cwd
 # (mdevlib/cli.py: resolve_repo_path). From a plugin repo that silently aims at
 # a path inside the core that does not exist -- `mdev preview views/x.view` in a

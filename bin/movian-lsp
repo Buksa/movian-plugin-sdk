@@ -1,21 +1,13 @@
 #!/usr/bin/env bash
-# movian-lsp shim — serves .view/.js from any project, core checkout or plugin repo.
-# Contract: movian-plugin-sdk#3. Stood up by movian-plugin-sdk#12.
+# movian-lsp shim -- the pinned DevKit's LSP (`mdev lsp --stdio`), standalone for .view and .js
+# from any project, core checkout or plugin repo. (The Claude plugin's .lsp.json registers .view only.)
+# Contract: movian-plugin-sdk#3. Stood up by movian-plugin-sdk#12; DevKit LSP since step 6.
 #
-# The previous version was `exec "$PWD/support/devtools/movian-lsp"`, which assumed
-# the caller's cwd WAS a core checkout. omp spawns LSP servers with cwd set to the
-# project root, so that worked in core worktrees and failed in every plugin repo
-# (a plugin repo has no support/devtools/). Kept as movian-lsp.bak-20260802.
-#
-# Resolution is additive, so core-worktree behaviour is unchanged:
-#   1. cwd is itself a core checkout -> use ITS server (a worktree under test must
-#      run its own analyzer, not another checkout's).
+# Core selection, unchanged: a worktree under test must run its own analyzer.
+#   1. cwd is itself a C core checkout -> that core.
 #   2. otherwise -> the designated core, via the SDK locator.
+# stdout carries only LSP frames: every diagnostic goes to stderr.
 set -euo pipefail
-
-if [ -x "$PWD/support/devtools/movian-lsp" ]; then
-  exec "$PWD/support/devtools/movian-lsp" "$@"
-fi
 
 # Derived from where THIS file lives, not assumed under $HOME. install.sh still
 # stamps an absolute default below, but a shim run straight from the checkout --
@@ -30,6 +22,13 @@ if [ -z "${MOVIAN_SDK_LIB:-}" ]; then
 fi
 MOVIAN_SDK_LIB="${MOVIAN_SDK_LIB:-$HOME/.local/lib/movian-sdk}"  # rewritten by install.sh
 . "$MOVIAN_SDK_LIB/locate.sh"
+. "$MOVIAN_SDK_LIB/devkit.sh"
 
-movian_sdk_locate || exit 1
-exec "$MOVIAN_SDK_CORE/support/devtools/movian-lsp" "$@"
+if movian_sdk_core_missing_marker "$PWD" >/dev/null; then
+  movian_sdk_locate || exit 1
+else
+  export MOVIAN_CORE="$PWD"   # devkit_exec keeps it; the DevKit resolves the core from it
+fi
+devkit_usable || devkit_require lsp
+[ $# -gt 0 ] || set -- --stdio
+devkit_exec lsp "$@"

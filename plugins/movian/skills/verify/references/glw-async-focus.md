@@ -82,8 +82,7 @@ from a different skin view look like a failure of the custom page.
 
 - `/api/input/action/<Action>` is valid for focus-routing and race behavior.
 - It may not produce the visible `isNavFocused()` highlight.
-- X11 input (`mdev x11 key --display :N <Key>` in the DevKit, needs `xdotool`; the Python
-  `support/devtools/mdevlib/x11_keypress.py` under `mdev py`) is preferable for
+- X11 input (`mdev x11 key --display :N <Key>`, needs `xdotool`) is preferable for
   visual cursor proof only when the GLW log shows the intended `Up`, `Down`,
   `Left`, or `Right` event (launch with `--debug-glw`; see `debug-flags.md`).
 - The first action sent right after a page opens is sometimes dropped

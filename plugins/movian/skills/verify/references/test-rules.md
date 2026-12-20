@@ -28,7 +28,7 @@ playback, HLS, probe, or FFmpeg-specific failures — it adds noise without
 improving the pass/fail signal for ordinary route/`.view` smokes.
 
 Use `--debug-glw` (raw `movian` flag; not an `mdev run` flag in either the DevKit
-(`mdev run -h`) or the Python mdev — add it via a fallback launch if needed) for focus/action/event-map diagnosis. For
+(`mdev run -h`) — add it via a direct launch if needed) for focus/action/event-map diagnosis. For
 layout boxes or widget-local texture/text diagnostics, temporarily add `.view`
 attribute `debug: true` to the specific widget instead — see
 `debug-flags.md` and `movian:view`.
@@ -213,7 +213,7 @@ is an HTTP alias for an unnamed child. Subscribe to `popups`, read the
 exported child propref, then set `"username"`, `"password"`, or `"domain"`
 relative to that propref. If that does not match visible UI behavior, use
 real X11 keypresses as the fallback input path
-(`support/devtools/mdevlib/x11_keypress.py`).
+(`mdev x11 key --display :N <Key>`, needs `xdotool`).
 
 ## Visual Tests
 

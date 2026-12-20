@@ -4,9 +4,9 @@
 The locator refuses on four distinct grounds and prints a fix for each. Three
 of them used to share one message — "point at a Movian checkout, not an
 unrelated directory" — which is right for an unrelated directory and wrong for
-a real clone sitting on a revision that predates `support/devtools/mdev`. That
-is the case actually met (movian-plugin-sdk#32): the cause is the revision, and
-the advice sent the reader to check the path.
+a real clone whose working tree lost a core marker (`support/configure.inc`, `src/prop/prop.h`).
+The core is recognised by those C-source markers, not by `support/configure.inc`, so a core
+without the retired Python devtools is accepted (movian-plugin-sdk#32, step 6).
 
 So this asserts the discriminating direction. Each case is built on disk, run
 through the locator, and required to produce ITS message and not another's — a
@@ -112,7 +112,7 @@ def git(root: Path, *args: str) -> None:
                    check=True, capture_output=True, env=_fixture_env())
 
 
-def movian_checkout(root: Path, *, with_mdev: bool) -> None:
+def movian_checkout(root: Path) -> None:
     """A git checkout that looks like this project.
 
     `src/main.c` is the marker the locator uses: being a work tree says
@@ -126,12 +126,9 @@ def movian_checkout(root: Path, *, with_mdev: bool) -> None:
                                          encoding="utf-8")
     (root / "src" / "prop" / "prop.h").write_text("/* prop */\n",
                                                   encoding="utf-8")
-    (root / "support" / "devtools").mkdir(parents=True, exist_ok=True)
+    (root / "support").mkdir(parents=True, exist_ok=True)
     (root / "support" / "configure.inc").write_text("# configure\n",
                                                     encoding="utf-8")
-    if with_mdev:
-        (root / "support" / "devtools" / "mdev").write_text("#!/bin/sh\n",
-                                                            encoding="utf-8")
     git(root, "init", "-q", ".")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "a revision")
@@ -169,7 +166,8 @@ def build_cases(tmp: Path) -> list[tuple[str, str, list[str], list[str]]]:
 
     checkout = tmp / "checkout"
     checkout.mkdir()
-    movian_checkout(checkout, with_mdev=False)
+    movian_checkout(checkout)
+    (checkout / "support" / "configure.inc").unlink()
     git(checkout, "checkout", "-q", "-b", "wsd-test")
 
     # A git repository that is not this project. Being version-controlled is
@@ -190,25 +188,30 @@ def build_cases(tmp: Path) -> list[tuple[str, str, list[str], list[str]]]:
     git(cproject, "add", "-A")
     git(cproject, "commit", "-q", "-m", "a C project")
 
-    # HEAD carries `mdev` and the working tree does not. Three ways that
+    # HEAD carries a marker and the working tree does not. Three ways that
     # happens, and the fixture used to be only the first -- so the
     # `--ignore-skip-worktree-bits` path the message advertises was never
     # once executed by this suite.
     sparse = tmp / "sparse"
     sparse.mkdir()
-    movian_checkout(sparse, with_mdev=True)
+    movian_checkout(sparse)
     git(sparse, "sparse-checkout", "init", "--cone")
     git(sparse, "sparse-checkout", "set", "src")
     FIXTURES["sparse"] = sparse
 
     complete = tmp / "complete"
-    (complete / "support" / "devtools").mkdir(parents=True)
-    (complete / "support" / "devtools" / "mdev").write_text("#!/bin/sh\n")
+    # No support/configure.inc: a core without the Python harness is complete.
+    (complete / "support").mkdir(parents=True)
+    (complete / "src" / "prop").mkdir(parents=True)
+    (complete / "support" / "configure.inc").write_text("# configure\n")
+    (complete / "src" / "prop" / "prop.h").write_text("/* prop */\n")
     (complete / "build.debug").mkdir()
 
     good = tmp / "good"
-    (good / "support" / "devtools").mkdir(parents=True)
-    (good / "support" / "devtools" / "mdev").write_text("#!/bin/sh\n")
+    (good / "support").mkdir(parents=True)
+    (good / "src" / "prop").mkdir(parents=True)
+    (good / "support" / "configure.inc").write_text("# configure\n")
+    (good / "src" / "prop" / "prop.h").write_text("/* prop */\n")
     (good / "build.debug").mkdir()
     binary = good / "build.debug" / "movian"
     binary.write_text("#!/bin/sh\n")
@@ -218,42 +221,40 @@ def build_cases(tmp: Path) -> list[tuple[str, str, list[str], list[str]]]:
         ("a path that is not a directory",
          str(tmp / "does-not-exist"),
          ["is not a directory"],
-         ["unrelated directory", "IS a Movian checkout", "inside the"]),
+         ["unrelated directory", "revision DOES carry", "inside the"]),
         ("an unrelated directory",
          str(unrelated),
-         ["has no support/devtools/mdev", "unrelated directory"],
-         ["IS a Movian checkout", "inside the", "not of Movian"]),
-        ("a checkout on a revision without mdev",
+         ["has no support/configure.inc", "unrelated directory"],
+         ["revision DOES carry", "inside the", "not of Movian"]),
+        ("a checkout whose working tree lost a marker",
          str(checkout),
-         ["has no support/devtools/mdev", "IS a Movian checkout", "wsd-test",
-          "update this checkout"],
+         ["has no support/configure.inc", "revision DOES carry", "git checkout"],
          ["unrelated directory", "inside the Movian checkout",
-          "revision DOES carry it", "not of Movian"]),
+          "not of Movian"]),
         ("a path inside a checkout rather than its root",
          str(checkout / "src"),
          ["inside the Movian checkout at", str(checkout)],
-         ["unrelated directory", "IS a Movian checkout"]),
+         ["unrelated directory", "revision DOES carry"]),
         ("a git repository that is not this project",
          str(foreign),
          ["not of Movian", "unrelated directory"],
-         ["IS a Movian checkout", "update this checkout",
-          "revision DOES carry it"]),
-        ("a checkout whose HEAD has mdev but the file is gone",
+         ["revision DOES carry"]),
+        ("a checkout whose HEAD has a marker but the file is gone",
          str(sparse),
          # Not "checkout HEAD": which source is right depends on the shape,
          # and the behavioural checks below prove each one. HEAD appears only
          # where the index has lost the path.
-         ["revision DOES carry it", "git checkout",
+         ["revision DOES carry", "git checkout",
           "--ignore-skip-worktree-bits", "sparse-checkout"],
-         ["unrelated directory", "a revision without it"]),
+         ["unrelated directory"]),
         ("a C project that merely has src/main.c",
          str(cproject),
          ["not of Movian", "unrelated directory"],
-         ["IS a Movian checkout", "update this checkout"]),
-        ("a checkout with mdev but no built binary",
+         ["revision DOES carry"]),
+        ("a Python-free core (no support/devtools/mdev) but no built binary",
          str(complete),
          ["no executable build.debug/movian", "configure-linux-debug.sh"],
-         ["unrelated directory", "IS a Movian checkout"]),
+         ["unrelated directory", "revision DOES carry", "support/devtools"]),
     ]
 
 
@@ -290,7 +291,7 @@ def main() -> int:
         code, err = locate(str(checkout),
                            extra_env={"GIT_DIR": str(tmp / "foreign" / ".git"),
                                       "GIT_WORK_TREE": str(tmp / "foreign")})
-        if code == 0 or "IS a Movian checkout" not in err:
+        if code == 0 or "revision DOES carry" not in err:
             print("  FAIL GIT_DIR redirects the probe: " + err.strip())
             failures += 1
         else:
@@ -301,14 +302,14 @@ def main() -> int:
         # three -- asserting the wording only proves the wording.
         deleted = tmp / "deleted"
         deleted.mkdir()
-        movian_checkout(deleted, with_mdev=True)
-        (deleted / "support" / "devtools" / "mdev").unlink()
+        movian_checkout(deleted)
+        (deleted / "support" / "configure.inc").unlink()
 
         staged = tmp / "staged"
         staged.mkdir()
-        movian_checkout(staged, with_mdev=True)
-        git(staged, "rm", "-q", "--cached", "support/devtools/mdev")
-        (staged / "support" / "devtools" / "mdev").unlink()
+        movian_checkout(staged)
+        git(staged, "rm", "-q", "--cached", "support/configure.inc")
+        (staged / "support" / "configure.inc").unlink()
 
         # Each fixture asserts the state it claims to be in first. Without
         # this the sparse case degraded into a second ordinary deletion and
@@ -316,11 +317,11 @@ def main() -> int:
         # that was never created is the failure this suite is about.
         preconditions = {
             "a staged deletion":
-                lambda root: "support/devtools/mdev" in _git_out(
+                lambda root: "support/configure.inc" in _git_out(
                     root, "diff", "--cached", "--name-only", "--diff-filter=D"),
             "a sparse-checkout exclusion":
                 lambda root: any(
-                    line.startswith("S ") and line.endswith("support/devtools/mdev")
+                    line.startswith("S ") and line.endswith("support/configure.inc")
                     for line in _git_out(root, "ls-files", "-t").splitlines()),
         }
 
@@ -329,10 +330,10 @@ def main() -> int:
         # staged work with the committed version and say nothing.
         stagedmod = tmp / "stagedmod"
         stagedmod.mkdir()
-        movian_checkout(stagedmod, with_mdev=True)
-        target = stagedmod / "support" / "devtools" / "mdev"
+        movian_checkout(stagedmod)
+        target = stagedmod / "support" / "configure.inc"
         target.write_text("STAGED WORK\n", encoding="utf-8")
-        git(stagedmod, "add", "support/devtools/mdev")
+        git(stagedmod, "add", "support/configure.inc")
         target.unlink()
 
         for label, where in (("an ordinary deletion", deleted),
@@ -346,7 +347,7 @@ def main() -> int:
                 failures += 1
                 continue
             code, err = locate(str(where))
-            if code == 0 or "revision DOES carry it" not in err:
+            if code == 0 or "revision DOES carry" not in err:
                 print(f"  FAIL {label}: not diagnosed -- {err.strip()}")
                 failures += 1
                 continue
@@ -358,10 +359,9 @@ def main() -> int:
             run = subprocess.run(["bash", "-c", command], cwd=str(where),
                                  capture_output=True, text=True,
                                  env=_fixture_env())
-            restored = (where / "support" / "devtools" / "mdev").exists()
+            restored = (where / "support" / "configure.inc").exists()
             if restored and label == "a staged modification":
-                content = (where / "support" / "devtools"
-                           / "mdev").read_text(encoding="utf-8")
+                content = (where / "support" / "configure.inc").read_text(encoding="utf-8")
                 if "STAGED WORK" not in content:
                     print("  FAIL %s: the printed fix discarded staged work "
                           "(%r)" % (label, content.strip()))
@@ -380,8 +380,8 @@ def main() -> int:
         # exists to be pasted.
         awkward = tmp / "it's a core"
         awkward.mkdir()
-        movian_checkout(awkward, with_mdev=True)
-        (awkward / "support" / "devtools" / "mdev").unlink()
+        movian_checkout(awkward)
+        (awkward / "support" / "configure.inc").unlink()
         code, err = locate(str(awkward))
         command = _printed_fix(err)
         if code == 0 or command is None:
@@ -391,7 +391,7 @@ def main() -> int:
             run = subprocess.run(["bash", "-c", command],
                                  capture_output=True, text=True,
                                  env=_fixture_env())
-            if not (awkward / "support" / "devtools" / "mdev").exists():
+            if not (awkward / "support" / "configure.inc").exists():
                 print("  FAIL an awkward path: the printed fix does not run")
                 print(f"       $ {command}")
                 print("       " + (run.stderr.strip() or "(no stderr)"))
@@ -524,8 +524,8 @@ def main() -> int:
                      "MOVIAN_SDK_CONFIG": str(tmp / "ic.json")})
 
         for label, root, wanted, extra in (
-                ("an old revision", tmp / "checkout", "IS a Movian checkout",
-                 None),
+                ("a checkout missing a marker", tmp / "checkout",
+                 "revision DOES carry", None),
                 ("an unrelated directory", tmp / "unrelated",
                  "unrelated directory", None),
                 ("a repository git cannot read", tmp / "checkout",
