@@ -29,6 +29,21 @@ class Pagination(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stderr)
         return result
 
+    def test_reinstall_replaces_installed_templates(self):
+        installed = self.home / 'sdk-lib/pagination'
+        stray = installed / 'stale-template.view'
+        stray.write_text('stale')
+        subprocess.run(['bash', str(ROOT / 'install.sh'), '--no-devkit'], cwd=self.home,
+                       env=self.env, check=True, stdout=subprocess.PIPE)
+        self.assertFalse(stray.exists())
+        expected = {
+            str(path.relative_to(ROOT / 'lib/pagination'))
+            for pattern in ('lib/*.js', 'views/*.view', 'demo/*.js', 'demo/*.json')
+            for path in (ROOT / 'lib/pagination').glob(pattern)
+        }
+        actual = {str(path.relative_to(installed)) for path in installed.rglob('*') if path.is_file()}
+        self.assertEqual(actual, expected)
+
     def test_installed_demo_is_self_contained(self):
         self.generate('--demo', 'demo grid')
         demo = self.home / 'demo grid'

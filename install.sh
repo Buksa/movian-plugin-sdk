@@ -193,10 +193,14 @@ install_file "$here/lib/devkit.pin" "$libdir/devkit.pin"
 install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/lib/pagination.py" "$libdir/pagination.py"
-mkdir -p "$libdir/pagination/"{lib,views,demo}
+pagination_tmp="$(mktemp -d "$libdir/.pagination.XXXXXX")"
+mkdir -p "$pagination_tmp/lib" "$pagination_tmp/views" "$pagination_tmp/demo"
 for template in "$here"/lib/pagination/{lib/*.js,views/*.view,demo/*.js,demo/*.json}; do
-  install_file "$template" "$libdir/${template#"$here/lib/"}" 644
+  relative="${template#"$here/lib/pagination/"}"
+  install -m 644 "$template" "$pagination_tmp/$relative"
 done
+rm -rf -- "$libdir/pagination"
+mv -- "$pagination_tmp" "$libdir/pagination"
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
 
