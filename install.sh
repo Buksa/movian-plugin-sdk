@@ -203,12 +203,11 @@ if [ -n "$core" ]; then
   # named. Without this a new user following the documented setup with a
   # genuine Movian checkout on an older revision is told it is "not a Movian
   # checkout" and never reaches the shim that would have said otherwise.
-  [ -e "$core/support/devtools/mdev" ] || {
-    . "$here/lib/locate.sh"
-    echo "error: $(movian_sdk_shquote "$core") has no support/devtools/mdev" >&2
-    movian_sdk_explain_missing_mdev "$core"
+  if marker="$(movian_sdk_core_missing_marker "$core")"; then
+    echo "error: $(movian_sdk_shquote "$core") has no $marker" >&2
+    movian_sdk_explain_missing_marker "$core" "$marker"
     exit 1
-  }
+  fi
   printf '{\n  "core": "%s"\n}\n' "$core" > "$config"
   echo "  wrote $config -> $core"
 elif [ -f "$config" ]; then

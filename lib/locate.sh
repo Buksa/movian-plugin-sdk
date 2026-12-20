@@ -43,19 +43,32 @@ movian_sdk_git() {
 }
 
 
-# Why `support/devtools/mdev` is absent. Three causes, and only one of them is
-# "you pointed at the wrong kind of directory" -- which is what this used to
-# say about all three. A designated core sitting on a revision that predates
-# the devtools is the case actually met in practice (movian-plugin-sdk#32): a
-# real clone of the project, `.git` present, `support/devtools/` present, only
-# `mdev` itself missing because the branch is old. The cause is the revision,
-# and the advice to check whether it is a Movian checkout at all sends the
-# reader past it.
+# The C-core markers: this build system and this property system, together.
+# Either alone is something any C project may have; no unrelated project carries
+# the pair, and the DevKit's own resolver (cmd/mdev/core.go) requires the same
+# two. They stay after the core's Python devtools are gone, so a core is
+# recognised by what it IS, not by `support/devtools/mdev`. Prints the first
+# missing one and fails when it finds one; succeeds silently when both are there.
+movian_sdk_core_missing_marker() {
+  local m
+  for m in support/configure.inc src/prop/prop.h; do
+    [ -f "$1/$m" ] && continue
+    printf '%s\n' "$m"
+    return 0
+  done
+  return 1
+}
+
+# Why a core marker is absent. Three causes, and only one of them is "you
+# pointed at the wrong kind of directory". A designated core whose working tree
+# lost the file (sparse checkout, a deletion) is a real clone of the project:
+# the advice to check whether it is a Movian checkout at all sends the reader
+# past the cause (movian-plugin-sdk#32).
 #
-# Decided on evidence already at hand and free: whether git calls it a work
-# tree, and where that tree's root is.
-movian_sdk_explain_missing_mdev() {
-  local root="$1" top head branch
+# $2 is the missing marker. Decided on evidence already at hand and free:
+# whether git calls it a work tree, and where that tree's root is.
+movian_sdk_explain_missing_marker() {
+  local root="$1" marker="$2" top
 
   if ! command -v git >/dev/null 2>&1; then
     echo "  fix: point at a Movian checkout, not an unrelated directory." >&2
@@ -128,37 +141,27 @@ movian_sdk_explain_missing_mdev() {
     return
   fi
 
-  # The revision is only to blame when the revision really lacks it. A sparse
-  # checkout, or a deleted file, leaves HEAD carrying `mdev` while the working
-  # tree does not -- and "update this checkout" would do nothing at all.
-  if movian_sdk_git "$root" cat-file -e HEAD:support/devtools/mdev 2>/dev/null; then
-    echo "  this revision DOES carry it -- the working-tree copy is missing." >&2
-    # Three ways the file goes missing, and only one command restores all
-    # three. Without `HEAD` the pathspec is read from the INDEX, where a
-    # `git rm --cached` has already removed it; without the flag a
-    # sparse-checkout exclusion refuses the pathspec. Measured, all three:
-    #
-    #   git checkout HEAD --ignore-skip-worktree-bits --   deleted/staged/sparse: ok
-    #   git checkout HEAD --                               sparse: FAIL
-    #   git checkout --ignore-skip-worktree-bits --        staged: FAIL
-    # `git checkout HEAD -- <path>` rewrites the INDEX as well, so a staged
-    # modification of `mdev` would be replaced by the committed version
-    # without a word. Restoring from the index keeps it; only a staged
-    # DELETION -- where the index no longer has the path -- needs HEAD.
-    local source=""
-    movian_sdk_git "$root" cat-file -e :support/devtools/mdev 2>/dev/null ||
-      source="HEAD "
-    echo "  fix: cd $(movian_sdk_shquote "$root") && git checkout ${source}\\" >&2
-    echo "       --ignore-skip-worktree-bits -- support/devtools/mdev" >&2
-    echo "  (if support/ is excluded by sparse-checkout, widen the patterns" >&2
-    echo "   too, or the next checkout drops it again.)" >&2
-    return
-  fi
-
-  head="$(movian_sdk_git "$root" rev-parse --short HEAD 2>/dev/null)" || head="an unborn HEAD"
-  branch="$(movian_sdk_git "$root" rev-parse --abbrev-ref HEAD 2>/dev/null)" || branch="HEAD"
-  echo "  it IS a Movian checkout -- on $branch @ $head, a revision without it." >&2
-  echo "  fix: update this checkout, or point at one whose revision has support/devtools/mdev." >&2
+  # HEAD carries the marker (checked above), so the working tree lost it. A
+  # sparse checkout, or a deleted file: "update this checkout" would do nothing.
+  echo "  this revision DOES carry $marker -- the working-tree copy is missing." >&2
+  # Three ways the file goes missing, and only one command restores all
+  # three. Without `HEAD` the pathspec is read from the INDEX, where a
+  # `git rm --cached` has already removed it; without the flag a
+  # sparse-checkout exclusion refuses the pathspec. Measured, all three:
+  #
+  #   git checkout HEAD --ignore-skip-worktree-bits --   deleted/staged/sparse: ok
+  #   git checkout HEAD --                               sparse: FAIL
+  #   git checkout --ignore-skip-worktree-bits --        staged: FAIL
+  # `git checkout HEAD -- <path>` rewrites the INDEX as well, so a staged
+  # modification would be replaced by the committed version without a word.
+  # Restoring from the index keeps it; only a staged DELETION -- where the
+  # index no longer has the path -- needs HEAD.
+  local source=""
+  movian_sdk_git "$root" cat-file -e ":$marker" 2>/dev/null || source="HEAD "
+  echo "  fix: cd $(movian_sdk_shquote "$root") && git checkout ${source}\\" >&2
+  echo "       --ignore-skip-worktree-bits -- $marker" >&2
+  echo "  (if its directory is excluded by sparse-checkout, widen the patterns" >&2
+  echo "   too, or the next checkout drops it again.)" >&2
 }
 
 
@@ -191,9 +194,10 @@ movian_sdk_locate() {
     echo "  fix: correct the path, or clone the core there." >&2
     return 1
   fi
-  if [ ! -e "$root/support/devtools/mdev" ]; then
-    echo "movian-sdk: core '$root' (from $source) has no support/devtools/mdev." >&2
-    movian_sdk_explain_missing_mdev "$root"
+  local marker
+  if marker="$(movian_sdk_core_missing_marker "$root")"; then
+    echo "movian-sdk: core '$root' (from $source) has no $marker." >&2
+    movian_sdk_explain_missing_marker "$root" "$marker"
     return 1
   fi
   if [ ! -x "$root/build.debug/movian" ]; then
