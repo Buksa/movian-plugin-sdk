@@ -31,7 +31,7 @@ def main():
         dst = root / (src.name if name.startswith('demo/') else name)
         if not src.is_file():
             parser.error(f'missing SDK template: {src}; run install.sh again')
-        if dst.parent.is_symlink() or (dst.parent.exists() and not dst.parent.is_dir()):
+        if (dst.parent != root and dst.parent.is_symlink()) or (dst.parent.exists() and not dst.parent.is_dir()):
             parser.error(f'expected a real directory: {dst.parent}')
         if dst.exists() or dst.is_symlink():
             parser.error(f'refusing to replace {dst}; generate into a new directory and compare')

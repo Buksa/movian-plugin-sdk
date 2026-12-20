@@ -91,6 +91,19 @@ assert.equal(page.urls[62], 'pagerdemo:detail:63');
         self.assertFalse((plugin / 'lib').exists())
         self.assertEqual(existing.read_text(), 'keep')
 
+    def test_symlinked_destination_root_is_accepted_for_both_modes(self):
+        for mode in ('--custom-view', '--demo'):
+            real = self.home / f'{mode[2:]}-real'
+            real.mkdir()
+            link = self.home / f'{mode[2:]}-link'
+            link.symlink_to(real, target_is_directory=True)
+            self.generate(mode, link)
+            if mode == '--custom-view':
+                self.assertTrue((real / 'views/catalog_demand.view').is_file())
+            else:
+                self.assertTrue((real / 'plugin.json').is_file())
+                self.assertTrue((real / 'main.js').is_file())
+
     def test_does_not_write_through_symlink(self):
         plugin = self.home / 'linked'
         plugin.mkdir()
