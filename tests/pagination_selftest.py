@@ -22,10 +22,12 @@ class Pagination(unittest.TestCase):
         subprocess.run(['bash', str(ROOT / 'install.sh'), '--no-devkit'], cwd=cls.home,
                        env=cls.env, check=True, stdout=subprocess.PIPE)
 
-    def generate(self, *args, success=True):
+    def generate(self, *args, success=True, exit_code=None):
         result = subprocess.run([str(self.home / '.local/bin/mdev'), 'pagination', *args],
                                 cwd=self.home, env=self.env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
+        expected = 0 if success else (1 if exit_code is None else exit_code)
+        self.assertEqual(result.returncode, expected, result.stderr)
+        return result
 
     def test_installed_demo_is_self_contained(self):
         self.generate('--demo', 'demo grid')
@@ -80,14 +82,16 @@ assert.equal(page.urls[62], 'pagerdemo:detail:63');
         self.assertEqual((plugin / 'main.js').read_text(), 'original')
         self.assertTrue((plugin / 'lib/pagination.js').is_file())
         self.assertEqual([p.name for p in (plugin / 'views').iterdir()], ['catalog_demand.view'])
-        self.generate('--demo', plugin, success=False)
+        result = self.generate('--demo', plugin, success=False)
+        self.assertRefusal(result)
 
     def test_last_file_conflict_leaves_no_partial_grid(self):
         plugin = self.home / 'conflict'
         (plugin / 'views').mkdir(parents=True)
         existing = plugin / 'views/grid_video_content_netflix.view'
         existing.write_text('keep')
-        self.generate(plugin, success=False)
+        result = self.generate(plugin, success=False)
+        self.assertRefusal(result)
         self.assertFalse((plugin / 'lib').exists())
         self.assertEqual(existing.read_text(), 'keep')
 
@@ -108,9 +112,28 @@ assert.equal(page.urls[62], 'pagerdemo:detail:63');
         plugin = self.home / 'linked'
         plugin.mkdir()
         (plugin / 'views').symlink_to(self.home)
-        self.generate(plugin, success=False)
+        result = self.generate(plugin, success=False)
+        self.assertRefusal(result)
         self.assertFalse((self.home / 'catalog_demand.view').exists())
         self.assertFalse((plugin / 'lib').exists())
+
+    def test_usage_errors_keep_argparse_exit_code_and_usage(self):
+        result = self.generate(success=False, exit_code=2)
+        self.assertIn('usage:', result.stderr)
+        result = self.generate('--demo', '--custom-view', self.home / 'bad', success=False, exit_code=2)
+        self.assertIn('usage:', result.stderr)
+        result = self.generate('--bad-flag', self.home / 'bad', success=False, exit_code=2)
+        self.assertIn('usage:', result.stderr)
+
+    def test_destination_os_error_is_clean_refusal(self):
+        destination = self.home / 'not-a-directory'
+        destination.write_text('file')
+        result = self.generate('--custom-view', destination, success=False)
+        self.assertRefusal(result)
+
+    def assertRefusal(self, result):
+        self.assertIn('mdev pagination: ', result.stderr)
+        self.assertNotIn('usage:', result.stderr)
 
 
 if __name__ == '__main__':

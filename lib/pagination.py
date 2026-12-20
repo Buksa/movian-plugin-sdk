@@ -6,6 +6,10 @@ import shutil
 import sys
 
 
+class DestinationRefusal(Exception):
+    """A destination cannot be used without risking an overwrite or escape."""
+
+
 def main():
     parser = argparse.ArgumentParser(prog='mdev pagination', description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -22,7 +26,7 @@ def main():
                      for style in ('default', 'minimal', 'optimal', 'netflix'))
     if args.demo:
         if root.exists() and any(root.iterdir()):
-            parser.error('--demo requires a new or empty directory')
+            raise DestinationRefusal('--demo requires a new or empty directory')
         names.extend(['demo/main.js', 'demo/plugin.json'])
 
     files = []
@@ -30,11 +34,11 @@ def main():
         src = source / name
         dst = root / (src.name if name.startswith('demo/') else name)
         if not src.is_file():
-            parser.error(f'missing SDK template: {src}; run install.sh again')
+            raise DestinationRefusal(f'missing SDK template: {src}; run install.sh again')
         if (dst.parent != root and dst.parent.is_symlink()) or (dst.parent.exists() and not dst.parent.is_dir()):
-            parser.error(f'expected a real directory: {dst.parent}')
+            raise DestinationRefusal(f'expected a real directory: {dst.parent}')
         if dst.exists() or dst.is_symlink():
-            parser.error(f'refusing to replace {dst}; generate into a new directory and compare')
+            raise DestinationRefusal(f'refusing to replace {dst}; generate into a new directory and compare')
         files.append((src, dst))
 
     for src, dst in files:
@@ -47,5 +51,5 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except OSError as error:
+    except (DestinationRefusal, OSError) as error:
         sys.exit(f'mdev pagination: {error}')
