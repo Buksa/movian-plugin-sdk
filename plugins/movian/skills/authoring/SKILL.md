@@ -548,8 +548,14 @@ ship without any of it.
 
 `setTimeout` / `clearTimeout` / `setInterval` / `clearInterval` are globals `[CORE]`
 `es_timer.c:239-241` — no `require`. Use a timer for the watchdog, not as proof
-that GLW subscribed. Historical plugins delayed `haveMore(true)` by 50–1200 ms
-`[2/9]`. For a grid you control, signal readiness after `cloner` and gate further
+that GLW subscribed.
+
+**Manual pagination without a grid demand signal:** test a warm cache with every
+card visible. If `haveMore(true)` immediately triggers another request without
+scrolling, defer it with `setTimeout` as a workaround `[2/9]` (HDRezka: 1200 ms
+on first load, 50 ms on a cache hit; m7-jellyfin: 125 ms).
+
+**For a grid you control**, signal readiness after `cloner` and gate further
 loads on actual demand. See the [M7 example and evidence](references/catalog-pagination.md).
 
 ## Search — three mechanisms
