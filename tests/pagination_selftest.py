@@ -36,6 +36,7 @@ class Pagination(unittest.TestCase):
         subprocess.run(['bash', str(ROOT / 'install.sh'), '--no-devkit'], cwd=self.home,
                        env=self.env, check=True, stdout=subprocess.PIPE)
         self.assertFalse(stray.exists())
+        self.assertEqual((installed.stat().st_mode & 0o777), 0o755)
         expected = {
             str(path.relative_to(ROOT / 'lib/pagination'))
             for pattern in ('lib/*.js', 'views/*.view', 'demo/*.js', 'demo/*.json')

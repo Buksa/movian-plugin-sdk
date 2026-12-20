@@ -194,6 +194,7 @@ install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/lib/pagination.py" "$libdir/pagination.py"
 pagination_tmp="$(mktemp -d "$libdir/.pagination.XXXXXX")"
+chmod 755 "$pagination_tmp"
 mkdir -p "$pagination_tmp/lib" "$pagination_tmp/views" "$pagination_tmp/demo"
 for template in "$here"/lib/pagination/{lib/*.js,views/*.view,demo/*.js,demo/*.json}; do
   relative="${template#"$here/lib/pagination/"}"
