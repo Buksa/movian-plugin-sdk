@@ -80,7 +80,7 @@ else out=$(shellcheck -S warning "${shell[@]}" 2>&1) && say shell "ok (${#shell[
 
 if [ "$mode" = full ]; then
   # tests/typefloor_selftest.py is left out: it needs a built Movian core (--dts).
-  for t in tests/locate_selftest.py tests/reachable_selftest.py tests/devkit_shim_selftest.py tests/i18n_extract_selftest.js tests/gate-test.sh; do
+  for t in tests/locate_selftest.py tests/reachable_selftest.py tests/devkit_shim_selftest.py tests/no_core_python_selftest.py tests/i18n_extract_selftest.js tests/gate-test.sh; do
     case $t in *.py) run=(python3 "$t");; *.js) run=(node "$t");; *) run=(bash "$t");; esac
     [[ $t = *.js && -f $t && ! -e lib/i18n/node_modules/acorn ]] &&
       { echo "check: missing lib/i18n/node_modules: run (cd lib/i18n && npm ci)" >&2; exit 2; }

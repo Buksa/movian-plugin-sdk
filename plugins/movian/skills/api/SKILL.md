@@ -52,7 +52,8 @@ it describes core code and must not drift from it.
 
 **1. Generated types — `$(mdev core)/generated/movian-api.d.ts`**
 
-Emitted by `support/devtools/metadata/gen.py` from the core sources, so it cannot
+Emitted by `support/devtools/metadata/gen.py` (the metadata producer; it stays when the core's
+Python harness is retired) from the core sources, so it cannot
 disagree with the runtime about *what exists*. 38 declared modules:
 
 ```

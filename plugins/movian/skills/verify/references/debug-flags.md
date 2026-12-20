@@ -70,7 +70,7 @@ Important distinction:
   true only when the widget is focused and GLW keyboard mode is on. HTTP
   `/api/input/action/<Action>` events are not marked as `EVENT_KEYPRESS`, so
   they can move focus without enabling keyboard mode. Use real X11 keypresses
-  (`support/devtools/mdevlib/x11_keypress.py`) when a screenshot must show
+  (`mdev x11 key --display :N <Key>`, needs `xdotool`) when a screenshot must show
   the cursor.
 - For layout boxes, texture size logs, text layout logs, and prop
   subscription debug on a specific widget, temporarily add `.view` attribute

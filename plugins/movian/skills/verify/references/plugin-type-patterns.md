@@ -112,9 +112,9 @@ mdev stop --name dev
 (`/api/input/action/<Name>`, names from `src/event.c`) and reports
 `"verified_delivery":false`; `mdev x11 key --display :N <Key>` sends real X11
 keypresses through `xdotool` and reports `"application_effect_verified":false`
-(both run on dev.8). The core's `mdevlib/x11_keypress.py` is the Python-era equivalent
-(`mdev py` territory). Whether `x11 key` sets the keypress flag that `isFocused()`
-needs was not tested; the Python one did. The two are not interchangeable: synthetic
+(both run on dev.8). Whether `x11 key` sets the keypress flag that `isFocused()`
+needs, and whether the list cursor appears, is **unverified** on the DevKit (the retired Python
+helper was the one that was tested): confirm with `props` or `shot`. Synthetic
 `/api/input/action/...` calls do not set the keypress flag, so `isFocused()` and
 the visible list cursor stay false. **For any smoke about visible focus, use X11
 keypresses** (`CONSTRAINTS.md`, and the `isFocused` row in `movian:view`'s

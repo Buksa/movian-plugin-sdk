@@ -76,12 +76,11 @@ devkit_require() {
     devkit_check "$kit" || true   # prints the version/sha256 mismatch
   fi
   echo "  fix: ./install.sh (downloads it), ./install.sh --devkit /abs/path/to/mdev-$MOVIAN_DEVKIT_PIN_VERSION, or --devkit-src DIR at $MOVIAN_DEVKIT_PIN_COMMIT" >&2
-  echo "  the old harness is still reachable as: mdev py $*   (Python syntax: no --name for props/log, float --timeout, /tmp/mdev state)" >&2
   exit 1
 }
 
 # True when a DevKit binary is installed (it may still fail devkit_check).
 devkit_present() { [ -x "$(devkit_path)" ]; }
 
-# True when the DevKit is installed AND passes devkit_check; silent, for callers with a Python fallback.
+# True when the DevKit is installed AND passes devkit_check; silent, for callers with an SDK-owned fallback (types, viewdoc).
 devkit_usable() { devkit_present && devkit_check "$(devkit_path)" 2>/dev/null; }
