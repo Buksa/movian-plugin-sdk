@@ -1,0 +1,100 @@
+"""Exercise the installed pagination command without a core, DevKit or network."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Pagination(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.home = Path(temp.name)
+        cls.env = {'HOME': str(cls.home), 'PATH': os.environ['PATH'],
+                   'MOVIAN_SDK_LIBDIR': str(cls.home / 'sdk-lib')}
+        subprocess.run(['bash', str(ROOT / 'install.sh'), '--no-devkit'], cwd=cls.home,
+                       env=cls.env, check=True, stdout=subprocess.PIPE)
+
+    def generate(self, *args, success=True):
+        result = subprocess.run([str(self.home / '.local/bin/mdev'), 'pagination', *args],
+                                cwd=self.home, env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
+
+    def test_installed_demo_is_self_contained(self):
+        self.generate('--demo', 'demo grid')
+        demo = self.home / 'demo grid'
+        manifest = json.loads((demo / 'plugin.json').read_text())
+        self.assertTrue((demo / manifest['file']).is_file())
+        self.assertEqual(len(list((demo / 'views').glob('grid_video_content_*.view'))), 4)
+        # Only substitute M7's page and property bindings, not the generated pager.
+        subprocess.run(['node', '-e', """
+const assert = require('assert');
+const routes = {};
+let move;
+const page = {model: {}, metadata: {}, urls: [],
+    appendItem(url) { this.urls.push(url); },
+    onEvent(name, fn) { this[name] = fn; },
+    haveMore(value) { this.more = value; }
+};
+global.Plugin = {path: './'};
+const Module = require('module');
+const original = Module.prototype.require;
+Module.prototype.require = function(id) {
+    if (id === 'movian/page') return {Route: function(pattern, handler) { routes[pattern] = handler; }};
+    if (id === 'movian/prop') return {
+        subscribeValue(_, fn) { move = fn; }, isZombie() { return false; }
+    };
+    return original.call(this, id);
+};
+require('./' + require('./plugin.json').file);
+routes['pagerdemo:start$'](page);
+assert(require('fs').existsSync(page.metadata.glwview));
+page.GridReady();
+assert.equal(page.entries, 25);
+for (const total of [50, 63]) {
+    move(1);
+    move(2);
+    assert(page.more);
+    page.asyncPaginator();
+    assert.equal(page.entries, total);
+}
+assert.equal(page.more, false);
+assert.equal(page.urls[62], 'pagerdemo:detail:63');
+"""], cwd=demo, env=self.env, check=True)
+
+    def test_custom_grid_preserves_existing_plugin(self):
+        plugin = self.home / 'custom'
+        plugin.mkdir()
+        (plugin / 'main.js').write_text('original')
+        self.generate('--custom-view', plugin)
+        self.assertEqual((plugin / 'main.js').read_text(), 'original')
+        self.assertTrue((plugin / 'lib/pagination.js').is_file())
+        self.assertEqual([p.name for p in (plugin / 'views').iterdir()], ['catalog_demand.view'])
+        self.generate('--demo', plugin, success=False)
+
+    def test_last_file_conflict_leaves_no_partial_grid(self):
+        plugin = self.home / 'conflict'
+        (plugin / 'views').mkdir(parents=True)
+        existing = plugin / 'views/grid_video_content_netflix.view'
+        existing.write_text('keep')
+        self.generate(plugin, success=False)
+        self.assertFalse((plugin / 'lib').exists())
+        self.assertEqual(existing.read_text(), 'keep')
+
+    def test_does_not_write_through_symlink(self):
+        plugin = self.home / 'linked'
+        plugin.mkdir()
+        (plugin / 'views').symlink_to(self.home)
+        self.generate(plugin, success=False)
+        self.assertFalse((self.home / 'catalog_demand.view').exists())
+        self.assertFalse((plugin / 'lib').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

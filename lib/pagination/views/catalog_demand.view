@@ -1,0 +1,5 @@
+// 0: browsing, 1: buffer the next page, 2: let M7 request it.
+$self.model.catalogPosition = select($self.model.hoveredCard > 0, $self.model.hoveredCard, focusedIndex() + 1);
+$self.model.catalogDemand = select($self.entries > 0,
+    select($self.model.catalogPosition > $self.entries - 8, 2,
+           select($self.model.catalogPosition > $self.entries - 15, 1, 0)), 0);

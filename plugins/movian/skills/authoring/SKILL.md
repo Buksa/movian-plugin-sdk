@@ -502,6 +502,11 @@ icon+title rows through the `default` fallback. The three plugins with rich deta
 
 ## Pagination
 
+**New M7 raw catalog, or a cached grid that stops after Back?** Use the SDK's
+[reusable catalog pager](references/catalog-pagination.md) before writing a loader.
+`mdev pagination --demo DIR` gives a runnable example. The following manual contracts
+still apply to directories, global search and plugins with their own paginator.
+
 **`paginator` and `asyncPaginator` are not two spellings of one idea.** `[CORE]`
 `page.js:202-235` — both are served by one `wantmorechilds` subscription, and:
 
@@ -540,18 +545,12 @@ watchdog that releases the mutex if the fetch hangs (HDRezka
 `[2/9]`, and both by the same author — so read this as one considered answer to a real
 hazard, not as something the corpus converged on. The other four `asyncPaginator` users
 ship without any of it.
-Prefer extracting that loop into a module with an injectable scheduler — `[COPIED]`, one
-author, but it is the only shape in the corpus that is unit-testable.
 
 `setTimeout` / `clearTimeout` / `setInterval` / `clearInterval` are globals `[CORE]`
-`es_timer.c:239-241` — no `require`. They are the only timing primitive you get, and
-both the watchdog and the delay below need them.
-
-**Delay `haveMore(true)`.** `[2/9]` GLW cloners request more children
-immediately when `haveMore(true)` is set while every card is on screen, so a fast (or
-cached) page triggers runaway pagination. HDRezka waits 1200 ms on the first page and
-50 ms on a cache hit; m7-jellyfin arrived at `setTimeout(…, 125)` separately. This is a
-workaround for core behaviour, not a design — but every serious plugin needs it.
+`es_timer.c:239-241` — no `require`. Use a timer for the watchdog, not as proof
+that GLW subscribed. Historical plugins delayed `haveMore(true)` by 50–1200 ms
+`[2/9]`. For a grid you control, signal readiness after `cloner` and gate further
+loads on actual demand. See the [M7 example and evidence](references/catalog-pagination.md).
 
 ## Search — three mechanisms
 

@@ -4,7 +4,7 @@
 #   -> the pinned Go DevKit (it resolves a session by --name since 0.2.0-dev.5); without a
 #   usable one they exit 1 with the install hint, never a silent Python fallback;
 #   `lsp` -> always Python; `py ARGS` -> Python explicitly; `kit ARGS` -> DevKit explicitly;
-#   `doctor`, `core`, `types`, `viewdoc` -> answered here; every other name
+#   `doctor`, `core`, `types`, `viewdoc`, `pagination` -> handled here; every other name
 #   (probe prop session agent diag stpp metadata x11 legacy ...) -> DevKit when one is
 #   installed, else Python as before. -h/--help always reach Python (the skills' harness help).
 # Contract: movian-plugin-sdk#3. Stood up by movian-plugin-sdk#12.
@@ -25,6 +25,12 @@ MOVIAN_SDK_LIB="${MOVIAN_SDK_LIB:-$HOME/.local/lib/movian-sdk}"  # rewritten by 
 MOVIAN_SDK_ROOT="${MOVIAN_SDK_ROOT:-}"                           # rewritten by install.sh
 . "$MOVIAN_SDK_LIB/locate.sh"
 . "$MOVIAN_SDK_LIB/devkit.sh"
+
+# Copy plugin sources, not runtime dependencies. No core or DevKit required.
+if [ "${1:-}" = pagination ]; then
+  shift
+  exec python3 "$MOVIAN_SDK_LIB/pagination.py" "$@"
+fi
 
 # `mdev core` prints the resolved core root and nothing else, so docs and scripts
 # can reach into the checkout from a plugin repo:

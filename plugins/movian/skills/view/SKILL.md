@@ -50,6 +50,10 @@ flags go **before** the path or URL.
 
 ## Where to iterate: order of work
 
+For a paged M7 catalog, missing cards after Back, or an eager second page, use
+[the catalog pager's custom grid wiring](../authoring/references/catalog-pagination.md#custom-grid).
+Preserve the existing card layout; `mdev pagination --custom-view DIR` adds only the pager and its demand include.
+
 0. **Static check first, offline:** `mdev check views` (below) — no session, a fraction of a second.
 1. **Layout first, in `mdev preview`** on a fixture: one view, no navbar or real data,
    a second per render, and a broken view exits 1 (below). Put the fixture next to the view.

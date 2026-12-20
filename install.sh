@@ -154,7 +154,7 @@ install_file() {
     cp -p "$dst" "$bak"
     echo "  backed up existing $dst -> $bak"
   fi
-  install -m 755 "$tmp" "$dst"
+  install -m "${3:-755}" "$tmp" "$dst"
   rm -f "$tmp"
   echo "  installed $dst"
 }
@@ -190,6 +190,11 @@ install_file "$here/lib/devkit.sh" "$libdir/devkit.sh"
 install_file "$here/lib/devkit.pin" "$libdir/devkit.pin"
 install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
+install_file "$here/lib/pagination.py" "$libdir/pagination.py"
+mkdir -p "$libdir/pagination/"{lib,views,demo}
+for template in "$here"/lib/pagination/{lib/*.js,views/*.view,demo/*.js,demo/*.json}; do
+  install_file "$template" "$libdir/${template#"$here/lib/"}" 644
+done
 install_file "$here/bin/mdev" "$bindir/mdev"
 install_file "$here/bin/movian-lsp" "$bindir/movian-lsp"
 
