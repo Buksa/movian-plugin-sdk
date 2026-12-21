@@ -208,7 +208,9 @@ Breaks to expect when an old note or script says otherwise (`docs/PYTHON-PORT.md
 **GDB** (Linux; needs an external Python-enabled `gdb`): `mdev gdb capture --name N --core DIR
 [--display :N]`, `mdev gdb analyze EVENTS.jsonl` (offline), `mdev gdb scenario s3|s4 --name N
 [--display :N]`. A failed named `smoke run` keeps a private failure transcript with bounded
-log and state (`--out-dir`; plus a GDB dump with `--gdb-collector`).
+log and state (`--out-dir`). When the smoke launched the session itself it also holds a GDB
+thread dump (C; reactive attach works on `ptrace_scope=1` hosts since dev.21) or
+`goroutines.txt` (Movian Go); `--gdb-collector` adds launch-attached lifecycle probes.
 
 **Input:** `mdev x11 key|move|drag|wheel --display :N` (needs `xdotool`; the display you chose,
 not an ambient one). It proves delivery to X11, not that Movian focused or acted: focus
