@@ -87,8 +87,11 @@ mdev stop --name dev
 - **Which binary:** `--binary /abs/movian` if given, else the target's `binary` in
   `mdev.json` (`--target`), else `$core/build.debug/movian`; a configured but
   missing binary is an error, never a silent fallback to the C build (README
-  "Launch executable precedence"). For a Movian Go binary use `--binary` (and
-  `--core none` if it sits in a `build.*` directory).
+  "Launch executable precedence"). For a Movian Go binary say so:
+  `--binary /abs/movian-go --runtime movian-go --core none` (or a `movian-go`
+  target in `mdev.json`). A bare `--binary` is labelled C, and the Go-specific
+  preview, smoke and goroutine-evidence paths are skipped. `smoke run` takes the
+  same `--runtime` for its auto-launch.
 - `--dev-flags k=1` seeds `<persistent>/settings/dev` before launch — the
   profile-scoped way to turn on subsystem debug output. See `movian:verify` →
   `references/debug-flags.md`.
@@ -205,7 +208,9 @@ Breaks to expect when an old note or script says otherwise (`docs/PYTHON-PORT.md
 **GDB** (Linux; needs an external Python-enabled `gdb`): `mdev gdb capture --name N --core DIR
 [--display :N]`, `mdev gdb analyze EVENTS.jsonl` (offline), `mdev gdb scenario s3|s4 --name N
 [--display :N]`. A failed named `smoke run` keeps a private failure transcript with bounded
-log and state (`--out-dir`; plus a GDB dump with `--gdb-collector`).
+log and state (`--out-dir`). When the smoke launched the session itself it also holds a GDB
+thread dump (C; reactive attach works on `ptrace_scope=1` hosts since dev.21) or
+`goroutines.txt` (Movian Go); `--gdb-collector` adds launch-attached lifecycle probes.
 
 **Input:** `mdev x11 key|move|drag|wheel --display :N` (needs `xdotool`; the display you chose,
 not an ambient one). It proves delivery to X11, not that Movian focused or acted: focus
