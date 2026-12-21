@@ -12,9 +12,10 @@ launching or interpreting Movian plugin smokes.
   (isolated profile + its own free port, `mdev session --name N`) and never
   signals a pid it did not launch (DevKit README, "Session security"). A
   same-`--name` collision is refused (`named session already running or
-  starting`, run on dev.8); there is no `--force`. The Python mdev's
-  one-line foreign-pid warning and exit code 2 for a same-dir collision are
-  `mdev py` behaviour (issue #94). If you launch the binary directly instead of via `mdev`, still
+  starting`, run on dev.8); there is no `--force`. The one-line foreign-pid warning and
+  exit code 2 for a same-dir collision were legacy `mdev py` behaviour (issue #94),
+  available only in older core checkouts that still ship `support/devtools/mdev`. If you
+  launch the binary directly instead of via `mdev`, still
   use the basename-anchored check (`pgrep -fa movian`, then keep only lines
   where an argv token's basename is exactly `movian`) rather than a bare
   `pgrep -f movian`, which also matches unrelated processes whose *path*

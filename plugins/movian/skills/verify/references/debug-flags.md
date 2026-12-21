@@ -28,7 +28,8 @@ Equivalent to a direct launch of:
   smoke logs.
 - `--persistent` and `--cache` keep tests isolated (`mdev` manages these under
   `<UserConfigDir>/movian-devkit/sessions/<name>/{persistent,cache}`; run on dev.8.
-  The Python mdev used `/tmp/mdev/<name>/`).
+  The Python mdev used `/tmp/mdev/<name>/`; it was available only in older core checkouts
+  that still shipped `support/devtools/mdev`).
 - `-p` loads a development plugin directory.
 
 ## Playback / HLS / Probe Runs

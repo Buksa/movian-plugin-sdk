@@ -50,8 +50,10 @@ witness itself (`docs/PYTHON-PORT.md`, "Changes (0.2.0-dev.5)"; README "Named ba
 without a usable pinned DevKit they exit 1 with the install command (`bin/mdev`, `devkit_require`;
 `tests/devkit_shim_selftest.py`, "REQUIRE the DevKit"). `mdev doctor` fails (rc 1) when it is absent or
 stale. A core needs no Python devtools: it is recognised by `support/configure.inc` + `src/prop/prop.h`
-(`tests/no_core_python_selftest.py`). `mdev py ...` is the core's frozen legacy Python mdev, the only path
-into core Python, and refuses a core that no longer has it; `mdev kit ...` runs the DevKit explicitly.
+(`tests/no_core_python_selftest.py`). The core's Python devtools were removed in
+Buksa/movian #300 (`08cbfc5`); `mdev py ...` reaches them only in an older core
+checkout that still has `support/devtools/mdev`, and fails clearly otherwise. Use the
+DevKit commands; `mdev kit ...` runs the DevKit explicitly.
 `movian-lsp` runs the DevKit's LSP. `types` and `viewdoc` go to the DevKit
 unchanged, which resolves the core's artifacts itself (`cmd/mdev/core.go:18-31`; checked: same result
 as the locator with `MOVIAN_CORE` and with the SDK config); the shim only adds `--refs` to `viewdoc`,
