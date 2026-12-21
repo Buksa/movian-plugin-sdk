@@ -87,8 +87,11 @@ mdev stop --name dev
 - **Which binary:** `--binary /abs/movian` if given, else the target's `binary` in
   `mdev.json` (`--target`), else `$core/build.debug/movian`; a configured but
   missing binary is an error, never a silent fallback to the C build (README
-  "Launch executable precedence"). For a Movian Go binary use `--binary` (and
-  `--core none` if it sits in a `build.*` directory).
+  "Launch executable precedence"). For a Movian Go binary say so:
+  `--binary /abs/movian-go --runtime movian-go --core none` (or a `movian-go`
+  target in `mdev.json`). A bare `--binary` is labelled C, and the Go-specific
+  preview, smoke and goroutine-evidence paths are skipped. `smoke run` takes the
+  same `--runtime` for its auto-launch.
 - `--dev-flags k=1` seeds `<persistent>/settings/dev` before launch — the
   profile-scoped way to turn on subsystem debug output. See `movian:verify` →
   `references/debug-flags.md`.
