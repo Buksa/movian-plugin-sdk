@@ -114,7 +114,8 @@ reported unverifiable.
 
 `devkit_shim_selftest.py` needs no Movian, Go or DevKit: a fake DevKit script (answers `--version`,
 echoes argv) and a fake core. It checks, for the names it lists (not every
-name, not `viewdoc` or `preview`): which reach the DevKit and which stay on the Python mdev, `--help`
+name, not `viewdoc` or `preview`): which reach the DevKit and which reach legacy Python
+mdev only on older cores that still ship it, `--help`
 and unknown names with no DevKit installed, the version pin, the `types` default `--dts`, and
 `install.sh --devkit`/`--devkit-src` (rejections change nothing, a dirty source tree is not built, a failed build leaves no temp dir,
 reinstalling the installed binary works), and the default download against a local fake release (`MOVIAN_DEVKIT_BASE_URL=file://...`, a copy of the SDK whose pin holds the fake asset's hash): good asset installs, wrong sha256 / missing asset / unsupported platform install nothing, `--no-devkit`. It does not check argument boundaries or a child's exit code. Bumping the DevKit pin: publish the DevKit release first, then in `lib/devkit.pin` set

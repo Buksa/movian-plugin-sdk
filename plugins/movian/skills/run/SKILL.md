@@ -44,8 +44,9 @@ Mechanics only. **What counts as proof is a separate question** — see the
 
 `mdev` is the SDK's shim. **The pinned Go DevKit is a prerequisite** for everything
 below: without a usable one these commands exit 1 with the install hint (`movian:locate`).
-The core's Python mdev is frozen legacy: `mdev py <cmd>` reaches it only where the core still has
-one, with its own syntax and state ("Python only" below); do not use it for new work. Check with `mdev doctor` (the `devkit:` line;
+The core's Python devtools were removed in Buksa/movian #300 (`08cbfc5`). `mdev py <cmd>` reaches
+them only on an older core checkout that still has `support/devtools/mdev`, and fails clearly
+otherwise; use the DevKit commands for new work. Check with `mdev doctor` (the `devkit:` line;
 absent or stale fails it). Evidence tags below are runs of
 `0.2.0-dev.8`–`0.2.0-dev.10` on Movian 5.0.1107.g6a1b1 (2026-12-19) or DevKit source. What still
 differs from the Python mdev is under "Moving from the Python mdev" below.
@@ -197,7 +198,7 @@ a raw port, and do not delete `owner.lock` (README "Session security").
 Breaks to expect when an old note or script says otherwise (`docs/PYTHON-PORT.md`):
 
 - **State root:** `<UserConfigDir>/movian-devkit/sessions/<name>/`, not the Python mdev's `/tmp/mdev/<name>/`.
-  Python sessions are not migrated and `mdev py` does not see DevKit sessions.
+  Python sessions were not migrated, and `mdev py` did not see DevKit sessions.
 - **No `run --force`:** `mdev stop --name N`, then `mdev run --name N ...`.
 - **No `reload --shot`:** `mdev reload --name N`, then `mdev shot --name N`.
 - **`preview` starts nothing:** it needs a session from `mdev run --name N -p .` with the helper loaded.

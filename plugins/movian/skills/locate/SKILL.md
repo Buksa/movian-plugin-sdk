@@ -65,7 +65,7 @@ Run them from anywhere — a plugin repo, a subdirectory, any cwd:
 
 ```
 mdev doctor          # what core resolved, how, and whether it is usable
-mdev --help          # the DevKit's help; no usable DevKit -> "DevKit required" (frozen legacy: `mdev py`)
+mdev --help          # the DevKit's help; no usable DevKit -> "DevKit required"
 movian-lsp --stdio   # the DevKit's LSP over plugin .js and .view
 ```
 
@@ -211,6 +211,7 @@ A wrong version is refused and installs nothing (`tests/devkit_shim_selftest.py`
 **The DevKit is a prerequisite.** Without a usable one `mdev run|stop|open|key|shot|log|props|reload|watch|preview|smoke`
 exit 1 with the install command (`mdev lsp` and `--help` too; no Python fallback), and `mdev doctor` fails with
 `devkit: NOT INSTALLED` (or the version mismatch). `types`/`viewdoc` fall back to the SDK's own python3 scripts without one and say so on stderr.
-`mdev py` is the core's frozen legacy Python mdev, the only path into core Python; it refuses a
-core that no longer has `support/devtools/mdev`. Named
+The core's Python devtools were removed in Buksa/movian #300 (`08cbfc5`); `mdev py` reaches them
+only on an older core checkout that still has `support/devtools/mdev`, and fails clearly otherwise.
+Use the DevKit commands. Named
 sessions are Unix only (README, "Named background sessions"). `movian-lsp` needs the DevKit too.

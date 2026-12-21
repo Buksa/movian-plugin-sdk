@@ -198,7 +198,8 @@ SOURCE-VERIFIED only, not run. (`agent snapshot --name dev --full --output F` an
 were run on dev.8.) `$port` is the `port` in `mdev session --name dev`
 (`port:0` = unknown). The older Python form
 (`python3 -m mdevlib.movian_agent|movian_diag_snapshot`, port from
-`/tmp/mdev/<name>/state.json`) is historical: frozen legacy, gone from a Python-free core. The DevKit commands
+`/tmp/mdev/<name>/state.json`) is historical: the core's Python devtools were removed in
+Buksa/movian #300 (`08cbfc5`), so this was available only on older cores. The DevKit commands
 record structured page props, subscriber anchors, context counts, and
 optional GC deltas without embedding full raw logs or response bodies.
 
