@@ -99,6 +99,15 @@ For a plugin, choose **one**: `mdev pagination ./my-plugin` for the four layouts
 or `mdev pagination --custom-view ./my-plugin` to keep an existing grid. Neither
 edits the entry point or replaces existing files. [Attach the pager and wire grid events](plugins/movian/skills/authoring/references/catalog-pagination.md).
 
+## Stable playback history
+
+Vendor the ES5 [playback helper](lib/playback.js) into your plugin to keep its
+catalog rows and playback on one canonical key, independent of stream URLs,
+quality changes and token refreshes. It also comes with `install.sh`; no core,
+DevKit or additional runtime dependency is required to copy it. See the
+[canonical playback guide](plugins/movian/skills/authoring/references/canonical-playback.md)
+for examples, limitations and verification.
+
 ## Checks before a commit and a push
 
 ```
