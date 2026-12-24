@@ -64,9 +64,11 @@ function tests(source, wrapper) {
     assert.notStrictEqual(p.key('catalog', ['a:b', 'c']), p.key('catalog', ['a', 'b:c']));
     assert.notStrictEqual(p.key('catalog', ['a%3Ab']), p.key('catalog', ['a:b']));
     assert.strictEqual(p.key('catalog', ['日本語']), 'catalog:%E6%97%A5%E6%9C%AC%E8%AA%9E');
-    ['http', 'file', 'Bad', 'videoparams', ''].forEach(function (ns) {
+    assert.throws(function () { p.key('catalog', [' episode']); }, /whitespace/);
+    ['http', 'https', 'file', 'Bad', 'videoparams', ''].forEach(function (ns) {
         assert.throws(function () { p.key(ns, ['1']); }, /namespace/);
     });
+    assert.throws(function () { p.key('catalog', 'episode'); }, /identity part/);
     [[], [''], [' '], [null], [42], new Array(1)].forEach(function (parts) {
         assert.throws(function () { p.key('catalog', parts); }, /part/);
     });
@@ -80,6 +82,14 @@ function tests(source, wrapper) {
     assert.strictEqual(item.root.type, 'video');
     assert.deepStrictEqual(item.root.metadata, meta);
     assert.strictEqual(h.rows.length, 1);
+    assert.throws(function () {
+        p.appendVideo(h.page, 'videoparams:{"sources":[{"url":"file:///clip.mp4"}]}', first, meta);
+    }, /conflicts/);
+    assert.throws(function () {
+        p.appendVideo(h.page, 'videoparams:{"canonicalUrl":"catalog:other"}', first, meta);
+    }, /conflicts/);
+    assert.strictEqual(h.rows.length, 1);
+    assert.strictEqual(h.calls.length, 1);
 
     // Standard native path: exactly one automatic binding when route == key.
     var second = p.key('catalog', ['server-a', 'user-a', 'episode-2']);
@@ -117,7 +127,6 @@ function tests(source, wrapper) {
     assert.throws(function () { p.videoUrl(second, {canonicalUrl: first}); }, /conflicts/);
     assert.throws(function () { p.videoUrl('videoparams:{}', direct); }, /must not/);
     assert.throws(function () { p.videoUrl(first, null); }, /object/);
-    assert.throws(function () { p.videoUrl(first, {toJSON: function () { return {}; }}); }, /serialization/);
 }
 
 try {

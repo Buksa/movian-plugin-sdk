@@ -60,18 +60,19 @@ function playEpisode(page, serverId, userId, episode, streamUrl) {
 ```
 
 If the navigation route itself is the canonical key, pass that same key twice
-to `appendVideo`. The standard video row already binds it. Otherwise the
-helper appends a directory row and promotes its type to video before binding
-the canonical key once. Do not call it on an existing item or call another
-`bindPlayInfo` on its return value. The route handler still has to reconstruct
-the exact same key. Avoid changing deployed key formats without a migration
+to `appendVideo`. It creates a video row and binds the key once. When route
+and identity differ, it creates the video row with the navigation route but
+binds the canonical identity. Do not call it on an existing item or call
+another `bindPlayInfo` on its return value. The route handler still has to
+reconstruct the exact same key. Avoid changing deployed key formats without a migration
 plan: existing history does not automatically move.
 
 API:
-- `key(namespace, parts)` — lowercase plugin namespace + colon-separated
-  percent-encoded **nonempty strings**. Encoding prevents collisions between
-  components containing colons, slashes, or percent signs. Convert numeric IDs
-  to strings at the provider boundary only when their representation is exact.
+- `key(namespace, parts)` — use your plugin id as the lowercase namespace +
+  colon-separated percent-encoded **nonempty strings**. Encoding prevents
+  collisions between components containing colons, slashes, or percent signs.
+  Convert numeric IDs to strings at the provider boundary only when their
+  representation is exact.
 - `appendVideo(page, route, identity, metadata)` — returns the normal Item;
   uses exactly one native history binding. Does not modify the metadata.
 - `videoUrl(identity, params)` — builds a `videoparams:` URL with that identity
@@ -98,6 +99,16 @@ API:
 
 This is an AI-assisted extraction of a pattern observed during plugin
 development, not a promise of identical player behavior on every platform.
+A live local-MP4 check on C M7 `5.0.1107.g6a1b1` and Movian Go
+`8.4.6.290.g0b504` (built from `0b50419`) showed that an `appendVideo`
+normal row and a matching `videoparams:` row both wrote `playcount` and
+`restartposition` under their canonical keys. After restarting both runtimes,
+reopening each play route showed a resume popup with its saved position. A
+plain `appendItem` control wrote row `playcount` under its route key, while
+playback stored `restartposition` under its different canonical key. Missing
+and different `canonicalUrl` values on `videoparams:` routes threw before a row
+was added. HLS, PS3, Android, and activating the row itself in the UI remain
+unverified.
 The SDK selftest verifies core-like automatic binding, explicit binding,
 key stability and installed module delivery with a fake host. Optionally set
 `MOVIAN_TEST_C_PAGE` and/or `MOVIAN_TEST_GO_PAGE` to the respective core
