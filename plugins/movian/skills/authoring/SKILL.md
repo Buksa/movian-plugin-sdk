@@ -426,10 +426,13 @@ schema and no validation** — an unread key is silently inert.
   subscription: the first binding's callback still fires and writes the new value into
   the **old** URL's kvstore row (`:241-243`).
 
-  So if you need a stable key, give the item a URL you control the shape of, or accept
-  two live bindings. HDRezka is the only plugin that noticed the instability and adds a
-  synthetic canonical binding (`utils/ui.js:27-33`, called from `pages/catalog.js:161`
-  right after appending a `'video'` item) — which leaves it with both.
+  Use one stable key for both the list row and the player's
+  `videoparams.canonicalUrl`. When the navigation route differs from the key,
+  append a `directory` item, set `item.root.type = 'video'`, then explicitly
+  call `native/metadata.bindPlayInfo` once. The SDK provides a vendorable ES5
+  helper for this pattern; see [canonical playback](references/canonical-playback.md)
+  for installation, examples, source evidence and verification boundaries.
+  Do not add a second binding to an already-created video row.
 
   **`Item.unbindVideoMetadata` is not the escape hatch it looks like.** It exists
   (`page.js:28-33`) and the natural reading is "unbind, then rebind on a stable URL".

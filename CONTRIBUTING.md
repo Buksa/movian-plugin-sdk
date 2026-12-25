@@ -89,6 +89,7 @@ python3 tests/reachable_selftest.py
 python3 tests/devkit_shim_selftest.py
 python3 tests/pagination_selftest.py
 node tests/pagination_selftest.js
+node tests/playback_selftest.js
 (cd lib/i18n && npm ci) && node tests/i18n_extract_selftest.js
 ```
 

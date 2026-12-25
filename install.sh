@@ -193,6 +193,7 @@ install_file "$here/lib/devkit.pin" "$libdir/devkit.pin"
 install_file "$here/lib/viewdoc.py" "$libdir/viewdoc.py"
 install_file "$here/lib/typefloor.py" "$libdir/typefloor.py"
 install_file "$here/lib/pagination.py" "$libdir/pagination.py"
+install_file "$here/lib/playback.js" "$libdir/playback.js" 644
 pagination_tmp="$(mktemp -d "$libdir/.pagination.XXXXXX")"
 chmod 755 "$pagination_tmp"
 mkdir -p "$pagination_tmp/lib" "$pagination_tmp/views" "$pagination_tmp/demo"
