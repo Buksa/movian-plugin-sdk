@@ -49,6 +49,13 @@ User-Agent, and open it through the plugin. On 2026-12-13 this showed that
 Movian Go fetches HLS variants with its own HTTP client, not FFmpeg's, which
 the guess had missed.
 
+Give each playback case its own media address (`video.mp4?c=case1`). The player
+remembers the position per address, and its "Resume from" question then blocks
+playback and subtitle loading in the next case, which looks like a failure of
+the file under test. When the route redirects to a video, `mdev open` can run
+into its deadline (20 s by default) and exit 1 although the video plays: pass a
+shorter deadline (`mdev open --timeout 8s URL`) and judge by the log and props.
+
 Do not report a protocol as fully proven when only routing or probing
 passed. Leave proof gaps explicit in issue/PR notes.
 
