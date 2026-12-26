@@ -70,6 +70,7 @@ expect 0 "a broken SKILL.md that is not staged does not block" "$d" tests/check 
 staged 0 "clean script" lib/ok.sh $'#!/bin/bash\ncd "$1" || exit 1\necho ok'
 staged 1 "cd without || exit" lib/bad.sh $'#!/bin/bash\ncd $1\nrm -f ./x' -- SC2164
 staged 1 "extensionless script in bin/" bin/bad $'#!/usr/bin/env bash\ncd $1\nrm -f ./x' -- SC2164
+staged 1 "script in container/" container/scripts/bad.sh $'#!/bin/bash\ncd $1\nrm -f ./x' -- SC2164
 
 # Empty lists fail: a gate that checked nothing is not a pass
 d=$(repo); git -C "$d" rm -rq plugins .claude-plugin
