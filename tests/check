@@ -74,7 +74,7 @@ else out=$(agnix "${agent[@]}" 2>&1) && say agnix "ok (${agent[*]})" || fail agn
 shell=()
 while IFS= read -r -d '' f; do
   [[ $f = *.sh ]] || head -n1 "$f" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b' && shell+=("$f")
-done < <(git -C "$R" ls-files -z -- install.sh bin lib .githooks tests/check 'tests/*.sh')
+done < <(git -C "$R" ls-files -z -- install.sh bin lib container .githooks tests/check 'tests/*.sh')
 if [ ${#shell[@]} = 0 ]; then fail shell "no shell scripts found"
 else out=$(shellcheck -S warning "${shell[@]}" 2>&1) && say shell "ok (${#shell[@]} scripts)" || fail shell "$out"; fi
 
