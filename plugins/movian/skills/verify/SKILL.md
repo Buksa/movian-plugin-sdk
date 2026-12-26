@@ -218,7 +218,7 @@ startup values. Read this failure as a bad instance, never as a bad plugin
 `movian-analyze`. `check js` **compiles but never executes** the file — an undefined `require`, a wrong
 route or a call to a missing API still passes (measured: a file of `nonexistent.call(); throw ...` is `OK`).
 `check views` is a parse check only (see `movian:view`). Exit 1 = diagnostic with `file:line`, exit 2 = usage
-or no analyzer; options go before the files. Bare `check js` covers only root `*.js`, the manifest entry, `lib/**` and `vendor/**`, and bare `check views` only `views/`; a clean run says nothing about other files, so pass them explicitly.
+or no analyzer; options go before the files. Bare, both search the whole current directory except `node_modules`, `test`, `tests` and dot-directories (measured, dev.28); a clean run says nothing about files there, so pass them explicitly.
 
 L0 is the cheapest real bug filter and costs nothing, so it is listed as *plus*
 rather than optional. Its limits are exact and worth knowing before trusting a
