@@ -17,8 +17,15 @@ RUN="--userns=keep-id --cap-drop=all --security-opt=no-new-privileges --shm-size
 ready() { podman exec "$1" timeout 30 sh -c 'until [ -f "$XDG_RUNTIME_DIR/ready" ]; do sleep 0.2; done'; }
 ```
 
-No ports, host sockets, devices, credentials or $HOME. Start `mdev` sessions through `podman exec`,
-stop them with `mdev stop`. `podman stop -t 45` also stops them (up to two sessions: the entrypoint allows
+The image installs the SDK commit `SDK_REF` from GitHub, not this checkout: local changes are not in it. To test
+another commit, add `--build-arg SDK_REF=<full pushed SHA>`.
+
+The commands here pass in no ports, host sockets, devices or $HOME, only the directories you mount. The container
+can read and change everything under `PLUGIN`, `WT` and `OUT`, including files like `.env` or credentials in
+`.git/config`; a common `.git` mounted `:ro` is still readable. `--network none` blocks the network, not access to
+these files, and online mode can send them out.
+
+Start `mdev` sessions through `podman exec`, stop them with `mdev stop`. `podman stop -t 45` also stops them (up to two sessions: the entrypoint allows
 15 s each and 5 s for PulseAudio); plain `podman stop` kills after 10 s.
 
 ## lab: plugins without a network
@@ -30,8 +37,10 @@ podman exec movian-lab lab-smoke.sh c      # M7
 podman exec movian-lab lab-smoke.sh go     # Movian Go
 ```
 
-`lab-smoke.sh` checks the image with its own generated demo, not your plugin. Check the plugin (ROUTE is one
-of its routes) on each engine; the last line fails if either engine shows an error page (it also fails when
+`lab-smoke.sh` checks the image with its own generated demo, not your plugin. It checks the route, the title and that
+a screenshot was written, not what the picture shows: look at `ui.png` in the directory it prints.
+
+Check the plugin (ROUTE is one of its routes) on each engine; the last line fails if either engine shows an error page (it also fails when
 ROUTE is already on screen):
 
 ```sh
@@ -99,6 +108,8 @@ submodule. It still finishes; update submodules on the host.
 
 The compiler is newer than the one in the core's CI (Ubuntu 24.04), and `CC` above turns one of its errors into a
 warning: a clean build here does not replace CI.
+
+Edit in a mounted checkout, as above: `make` in the image's own `/opt/movian/core` recompiles everything.
 
 Build output is `$WT/build.debug` and stays owned by you. Keep a worktree either for host builds or for
 container builds; remove `build.debug` when switching (CMake caches tool paths from the other system).
