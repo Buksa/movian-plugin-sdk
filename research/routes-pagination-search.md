@@ -6,9 +6,9 @@
 > [`movian:authoring`](../plugins/movian/skills/authoring/SKILL.md), not a substitute for
 > it. **Where the two disagree the skill wins.** The reasoning that produced a wrong rule
 > is deliberately left standing rather than rewritten, so it stays visible.
-> One correction found after this was written is marked **inline**, in §0.1: route
-> priority has no reachable `INT32_MAX` case, so a literal route does not always beat a
-> pattern route.
+> Corrections found after this was written are marked **inline**, in §0.1: route ties go
+> to the last registration, and route priority has no reachable `INT32_MAX` case, so a
+> literal route does not always beat a pattern route.
 
 Resolves [Buksa/movian-plugin-sdk#22](https://github.com/Buksa/movian-plugin-sdk/issues/22)
 (part of map [#19](https://github.com/Buksa/movian-plugin-sdk/issues/19)).
@@ -83,6 +83,10 @@ beat pattern routes regardless of registration order; (b) among pattern routes t
 with the **longer literal prefix** wins; (c) two patterns whose literal prefixes are the
 same length tie, and the winner is decided by insertion order among equals, i.e. by
 `require` order — this is a real hazard, see §1.3 (m7-jellyfin) and §1.8 (dailymotion).
+
+> **Corrected 2026-12-25.** On a tie the route registered **last** is tried first
+> (`src/misc/queue.h:136-137` inserts before the first element that compares `<= 0`), so
+> "register the most specific first" in §4 is the wrong way round on C Movian (#71).
 
 **[M]** Only 8 match slots exist: `hts_regmatch_t matches[8]` at `es_route.c:171`
 and `es_route.c:191`. HDRezka's six-group `ROUTE_PATTERN` (§1.1) is the closest any

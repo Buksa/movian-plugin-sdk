@@ -189,7 +189,7 @@ get any checking at all, and the clean `tsc` run before that was **vacuous**.
   compiles with Duktape itself, so ES6 syntax fails (measured: an arrow function plus template literal
   gave `es6.js:1: SyntaxError: invalid token`, exit 1; `let` gave `unterminated statement`). It compiles
   but **never executes**: a missing API or bad `require` still passes. Run it at the plugin root; options go before files.
-  Bare `mdev check js` covers only root `*.js`, the manifest entry, `lib/**` and `vendor/**`; any other JS (say `src/x.js`, `extra/`) is skipped, so pass it explicitly.
+  Bare `mdev check js` covers every `.js` under the current directory except in `node_modules`, `test`, `tests` and dot-directories; pass those explicitly (measured, dev.28).
 - **Verify by loading, never by compiling.** `mdev run --name dev -p .` — see `movian:run`.
 - Where a build already exists, edit the **source**, never the artifact (HDRezka ships
   both). None of the three build-requiring trees in the corpus loads as checked out.
@@ -309,10 +309,13 @@ automatically outrank a pattern route: `foo:x` scores 6 and loses to
 `foo:catalog:(.*)`, which scores 12.
 
 **This ties for the most common overlapping pair.** `foo:(.*)` and `foo:(.*):bar` both
-stop at the same `(`, so they get equal priority and the winner is insertion order —
-and `(.*)` is greedy and unanchored, so the shorter pattern can swallow the longer
-URL. Present in m7-jellyfin (`src/view.js:32-39`) and dailymotion
-(`dailymotion.ts:53/61`, `:77/81`).
+stop at the same `(`, so they get equal priority and registration order decides. On C
+Movian the route registered **last** is tried first: `er_cmp` returns 0 and
+`LIST_INSERT_SORTED` puts the newcomer in front of its equals (`src/misc/queue.h:136-137`).
+Movian Go does the **opposite**, first registered first (`internal/ecmascript/es_route.go:125`
+inserts only on `< 0`; read at 29a650b, not run). `(.*)` is greedy and unanchored, so
+when the shorter pattern is tried first it swallows the longer URL. The tie is present in
+m7-jellyfin (`src/view.js:32-39`) and dailymotion (`dailymotion.ts:53/61`, `:77/81`).
 
 **Rules you can follow without knowing `strcspn`:**
 
@@ -322,8 +325,8 @@ URL. Present in m7-jellyfin (`src/view.js:32-39`) and dailymotion
    precedence.** `$` is itself in the metacharacter set, so a trailing one is scanned
    past nothing and leaves the score unchanged; it can never raise priority. It stops
    `(.*)` from over-matching, which is the real problem.
-3. Register the most specific pattern first — it is the tiebreak, and after rule 1 there
-   is nothing else left.
+3. Where a tie remains, register the most specific pattern **last** — that wins on C
+   Movian only. No order works on both cores, so rule 1 is the real protection.
 
 **Exception: the search route takes everything.** `[CORE]` The search bar concatenates
 raw — `theme.view:227` is `navOpen(URLPREFIX + $view.searchQuery)`, no escaping — and

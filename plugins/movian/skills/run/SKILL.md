@@ -68,8 +68,9 @@ mdev shot --name dev [--out PATH] [--if-changed]
 mdev stop --name dev
 ```
 
-- **Flags go before the URL/path.** `mdev open URL --name dev` exits 2 and prints
-  nothing (run); `mdev open --name dev URL` works. The DevKit uses Go's flag
+- **Flags go before the URL/path.** `mdev open URL --name dev` exits 2 with
+  `Usage: mdev open [flags] URL (put flags before URL)` on stderr and nothing on stdout
+  (run, dev.28); `mdev open --name dev URL` works. The DevKit uses Go's flag
   parser, which stops at the first positional argument.
 - `-p .` loads the plugin you are in; relative `-p`/`--skin` paths resolve against
   **your** cwd. `-p` repeats. `run --name` loads the `viewpreview` helper itself, so

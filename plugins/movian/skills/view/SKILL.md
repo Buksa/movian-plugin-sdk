@@ -87,13 +87,13 @@ reading `gone-from-source` as a doc bug — a stale artifact looks the same.
 ## Fast static check: `mdev check views`
 
 ```
-mdev check views                       # only .view files under views/ (recursive); NOT other directories
+mdev check views                       # every .view under the current directory (exclusions below)
 mdev check views views/list.view       # or named files; options (--json, --core, --skin) go BEFORE files
 ```
 
-**Bare `mdev check views` discovers only `views/`, recursively. A `.view` anywhere else (say `extra/x.view`)
-is silently skipped, and with no `views/` files it exits 0 having checked nothing (measured, dev.10).** Pass every
-other view explicitly, and check that the output lists the files you expect.
+**Bare `mdev check views` searches the whole current directory, recursively, so `extra/x.view` is checked too.**
+It skips, at any depth and without saying so, directories named `node_modules`, `test` or `tests` or starting with `.`,
+and symlinks; pass those files explicitly. With no `.view` found it exits 2, or 0 with `--allow-empty` (measured, dev.28).
 
 Run it at the plugin root before every `preview` or `run`; it needs no Movian process, only the
 core's `build.debug/movian-analyze` (found through the same core lookup as `mdev lsp`; override with
