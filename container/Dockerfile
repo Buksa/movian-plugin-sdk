@@ -58,7 +58,7 @@ RUN curl -fsSL -o "$MOVIAN_GO_BINARY" \
     ! grep -q 'not found' /tmp/movian-go-ldd.txt
 
 # last: the version that changes most often, so an update reuses the layers above
-ARG SDK_REF=6a508fdaafc604d37f2c5595f4903fc70a0fe16c
+ARG SDK_REF=727607935f772da74f88854dc067d14686cc3d82
 RUN checkout-pinned.sh https://github.com/Buksa/movian-plugin-sdk.git "$SDK_REF" /opt/movian/sdk && \
     /opt/movian/sdk/install.sh --fix-path "$MOVIAN_CORE" && \
     mdev --version && node --version && tsc --version && gdb --version
