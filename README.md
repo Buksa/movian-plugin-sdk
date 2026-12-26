@@ -108,6 +108,11 @@ DevKit or additional runtime dependency is required to copy it. See the
 [canonical playback guide](plugins/movian/skills/authoring/references/canonical-playback.md)
 for examples, limitations and verification.
 
+## Container
+
+[`container/`](container/README.md) builds one Podman image with both Movian engines, this SDK and the core's build
+tools: plugin checks and view previews without a network or a local core.
+
 ## Checks before a commit and a push
 
 ```
