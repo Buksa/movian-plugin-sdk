@@ -44,6 +44,7 @@ if [[ "$runtime" = go ]]; then
     : "${MOVIAN_GO_BINARY:?MOVIAN_GO_BINARY is unset}"
     args+=(--runtime movian-go --binary "$MOVIAN_GO_BINARY" --core none)
 fi
+pactl list short sinks | grep . > "$dest/sinks.txt"  # the sound server must answer and have a sink
 started=1
 mdev run "${args[@]}" > "$dest/start.json"
 jq -e '.ready_verified == true' "$dest/start.json" >/dev/null
@@ -52,6 +53,7 @@ jq -e '.url == "pagerdemo:start" and .type == "raw" and .title == "Катало�
 mdev shot --name "$name" --out "$dest/ui.png" | tee "$dest/shot.json"
 test -s "$dest/ui.png"
 mdev smoke run health --name "$name" --core "$MOVIAN_CORE" --out-dir "$dest" | tee "$dest/health.txt"
+pactl list short sinks | grep . >> "$dest/sinks.txt"  # and still do after the run
 mdev stop --name "$name" > "$dest/stop.json"
 started=0
 printf 'Acceptance artifacts: %s\n' "$dest"
