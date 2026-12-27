@@ -129,6 +129,9 @@ another process needs a separate debug container started with `--cap-add=SYS_PTR
 ## go: building Movian Go
 
 The checkout stays on the host. Go's build and module caches are in two named volumes, so the next container reuses them.
+Go does not notice a rebuilt C library, and it keeps an existing `movian-go-bundle` even after its cache was cleaned. After
+`movian-build` was built with a new `MOVIAN_GO_REF`, run `rm -f "$GO/movian-go-bundle"` and `podman exec movian-go go clean -cache`
+between `ready` and `make` below. Downloaded modules stay.
 
 ```sh
 podman run -d --name movian-go $RUN -v "$GO:$GO" -v "$OUT:/artifacts" \
@@ -147,13 +150,12 @@ caches `--network none` works too.
 FFmpeg and GLFW come from the image, built by Movian Go's own scripts at `MOVIAN_GO_REF`; nothing is copied into the checkout.
 `CGO_CFLAGS` (`-g -O2` is Go's default) and `CGO_LDFLAGS` put them before the headers and libraries of the checkout.
 
-Go's build cache does not notice a rebuilt C library. After `movian-build` was built with a new `MOVIAN_GO_REF`, run
-`podman exec movian-go go clean -cache` before `make`; downloaded modules stay.
-
 If your branch changes `scripts/build_ffmpeg.sh`, `scripts/deps.env` or anything in `ffmpeg`, use the checkout's own FFmpeg.
-The first command also rewrites tracked `.pc` files:
+The first command deletes the old program and the unpacked FFmpeg source, which the script would reuse with its old patches: edits
+made in that directory are lost, the tarball stays. The second one also rewrites tracked `.pc` files.
 
 ```sh
+rm -rf "$GO/movian-go-bundle" "$GO"/ffmpeg/ffmpeg-*/
 podman exec movian-go ./scripts/build_ffmpeg.sh --force
 podman exec movian-go go clean -cache
 podman exec -e CGO_CFLAGS= -e CGO_LDFLAGS= movian-go make linux-bundle
