@@ -133,11 +133,11 @@ The checkout stays on the host. Go's build and module caches are in two named vo
 ```sh
 podman run -d --name movian-go $RUN -v "$GO:$GO" -v "$OUT:/artifacts" \
   -v movian-go-build:/home/movian/.cache/go-build -v movian-go-mod:/home/movian/go/pkg/mod \
-  -e CGO_LDFLAGS="-L/opt/movian/ffmpeg/lib -L/usr/local/lib" -e MOVIAN_GO_BINARY="$GO/movian-go-bundle" -w "$GO" movian-build
+  -e CGO_CFLAGS="-g -O2 -I/opt/movian/ffmpeg/include" -e CGO_LDFLAGS="-L/opt/movian/ffmpeg/lib -L/usr/local/lib" \
+  -e MOVIAN_GO_BINARY="$GO/movian-go-bundle" -w "$GO" movian-build
 ready movian-go
 podman exec movian-go make linux-bundle FFMPEG_PREFIX=/opt/movian/ffmpeg    # repeat after each edit
 podman exec movian-go lab-smoke.sh go
-podman stop -t 45 movian-go && podman rm movian-go
 ```
 
 `linux-bundle` puts the skins and fonts into the program, so it runs from any directory. If the checkout is a Git worktree, mount its
@@ -145,17 +145,26 @@ common `.git` as in the core section. This container has a network because the f
 caches `--network none` works too.
 
 FFmpeg and GLFW come from the image, built by Movian Go's own scripts at `MOVIAN_GO_REF`; nothing is copied into the checkout.
-`CGO_LDFLAGS` puts them before any libraries the checkout already has.
+`CGO_CFLAGS` (`-g -O2` is Go's default) and `CGO_LDFLAGS` put them before the headers and libraries of the checkout.
 
-If your branch changes `scripts/build_ffmpeg.sh`, `scripts/deps.env` or `ffmpeg/patches`, link the checkout's own libraries:
+Go's build cache does not notice a rebuilt C library. After `movian-build` was built with a new `MOVIAN_GO_REF`, run
+`podman exec movian-go go clean -cache` before `make`; downloaded modules stay.
+
+If your branch changes `scripts/build_ffmpeg.sh`, `scripts/deps.env` or anything in `ffmpeg`, use the checkout's own FFmpeg.
+The first command also rewrites tracked `.pc` files:
 
 ```sh
-podman exec movian-go ./scripts/build_ffmpeg.sh        # also rewrites tracked .pc files; --force to build again
-podman exec -e CGO_LDFLAGS= movian-go make linux-bundle
+podman exec movian-go ./scripts/build_ffmpeg.sh --force
+podman exec movian-go go clean -cache
+podman exec -e CGO_CFLAGS= -e CGO_LDFLAGS= movian-go make linux-bundle
+podman exec movian-go lab-smoke.sh go
 ```
 
-Go's build cache does not notice a rebuilt C library. Run `podman exec movian-go go clean -cache` each time FFmpeg or GLFW was built
-again, in the image (a new `MOVIAN_GO_REF`) or in the checkout; downloaded modules stay.
+When done:
+
+```sh
+podman stop -t 45 movian-go && podman rm movian-go
+```
 
 Movian Go's CI builds its releases on `ubuntu-latest`. This image is newer (Ubuntu 26.04), so a program built here may not start on
 older systems: use it for development, not as a release. CEF, Windows and Android builds are not covered.
