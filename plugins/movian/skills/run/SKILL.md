@@ -201,11 +201,12 @@ not loaded at startup — read the log.
 
 Plain `reload` (no `--js`) only sends `ReloadUI` and checks for fresh GLW errors in
 the log; it reports `"evidence":"observed fresh log for GLW errors (ReloadUI
-emits no per-plugin results)"`. **A clean exit there is not proof the view
-loaded**: a `.view` lexer error or a failed file open matches no GLW pattern. Read
-`mdev log --name dev --tail 40`. The `movian:view` skill covers the edit/reload
-loop. **Movian Go 8.4.6 does not reload dev plugins on `ReloadData`**; `reload
---js` reports `timeout` there instead of a false success (README, dev.5 notes).
+emits no per-plugin results)"`. It exits 1 and names the file when a view cannot be opened
+or parsed, on C and on Movian Go (run, dev.29). **A clean exit is not proof of the
+result**: only log lines from a 2 s window (`--settle`) count, so take a `shot`. The `movian:view`
+skill covers the edit/reload loop. **Older Movian Go builds do not reload dev plugins on
+`ReloadData`**: `reload --js` reports `timeout` there and exits 1 (run on `8.4.6.270.g9cb02`); builds from
+`8.4.6.290` do reload (README, "Verified reloads").
 
 ## Coexistence
 

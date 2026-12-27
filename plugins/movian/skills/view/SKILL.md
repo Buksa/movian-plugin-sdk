@@ -126,19 +126,15 @@ just the file you edited — so an unrelated view with a pre-existing error will
 surface on every reload. That also makes reload a full-fidelity replay of a fresh
 launch's view loading.
 
-### Known false green
+### What a clean reload proves
 
 Plain `reload` reports `"evidence":"observed fresh log for GLW errors (ReloadUI emits
-no per-plugin results)"` — it looks for `GLW [ERROR]: View error` and `Error FILE:LINE:`
-lines (`runtime_reload.go:24`); `preview` adds the helper's own error line
-(`runtime_views.go:195`). The Python mdev's same check missed a `.view` **lexer**
-error (an unterminated string literal) and a failure to open the target file: it
-exited 0 while the view did not load. The DevKit's patterns were **not** tried against
-those two cases, so keep the rule:
+no per-plugin results)"`. It exits 1 and names the file for a missing view, a missing include
+and an unterminated string, on C and on Movian Go (run, dev.29).
 
-never treat a green reload as full proof for a change that could fail at
-lexer level or on a path typo. Follow with `mdev log --name dev --tail 40` or a
-screenshot, and look for any `GLW` line near the reload.
+A green reload only means that no such line appeared within 2 s (`--settle`). It says nothing about
+layout, props or an unsupported builtin: follow with a screenshot, and look for any `GLW`
+line in `mdev log --name dev --tail 40`.
 
 ## Reloading plugin JS is a different command
 
@@ -222,8 +218,9 @@ caught in JS, but is logged as `GLW [ERROR]: Error <file>:<line>: <message>`.
 `GLW [ERROR]` line that names your view file, and **exits 1** with `mdev: preview error: <line>`
 on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9 (dev.10 adds only the cleanups above): an unclosed `{` gave
 `Unexpected end of file`, an unterminated string gave `Unterminated quote`, a missing
-`--fixture` file gave `mdev: read preview input ...`; each exit 1. That is `preview`
-only: plain `reload` is still not proven for lexer errors (see Known false green).
+`--fixture` file gave `mdev: read preview input ...`; each exit 1. A missing
+file included by an *included* view is not caught: `preview` exits 0 (run, dev.29, both engines),
+because the error names the inner file. Plain `reload` counts every view error.
 
 Worth restating:
 

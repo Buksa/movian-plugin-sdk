@@ -58,8 +58,8 @@ launching or interpreting Movian plugin smokes.
 - Do not classify screenshot failure as route failure unless screenshot
   capture is an explicit acceptance criterion.
 - Do not trust a clean plain `mdev reload`/`mdev preview` exit code as full
-  proof for a `.view` change (`reload --js` verifies each plugin in the log) — see the reload false-green note in
-  `movian:verify` (tracked as #92).
+  proof for a `.view` change (`reload --js` verifies each plugin in the log) — see "Limits of a clean
+  reload or preview" in `movian:verify`.
 
 ## Shell And Git Hygiene
 

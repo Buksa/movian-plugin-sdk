@@ -104,19 +104,17 @@ title and type, and for redirects also the expected `currentpage.url`.
   asynchronously and can land slightly *after* the page reports ready. Poll the
   log over a short settle window rather than reading it once.
 
-## Known false green: reload exit codes
+## Limits of a clean reload or preview
 
 Plain `mdev reload --name N` (no `--js`) and `mdev preview` only check the log for GLW
 errors (`reload` says so in its JSON: `"evidence":"observed fresh log for GLW errors
-(ReloadUI emits no per-plugin results)"`). The Python reload grepped only for GLW
-**parser/preprocessor** errors; the DevKit's reload looks for `GLW [ERROR]: View error` or `Error FILE:LINE:` lines
-(`runtime_reload.go:24`) and was not tried against a lexer error. Until it is, assume
-the blind spot: a `.view` **lexer** error — an unterminated string literal, say — or a
-failed file open on the target `.view` may match no pattern and be invisible
-to their exit code, so a clean reload could be reported while the view did not load.
+(ReloadUI emits no per-plugin results)"`). With dev.29 `reload` exits 1 and names the file for a
+missing view, a missing include and an unterminated string, on C and on Movian Go (run).
+`preview` still exits 0 when a view included by the previewed one includes a missing file
+(run, dev.29, both engines): it counts only errors that name the previewed file.
 
-Never accept a bare `mdev reload`/`preview` exit 0 as proof for a `.view` syntax
-change. Read `mdev log --name N --tail 40` and look for any `GLW` line near the
+An exit 0 therefore means "no known GLW error line in a short window", not "the view is
+right". Read `mdev log --name N --tail 40` and look for any `GLW` line near the
 reload, or take a screenshot. **`reload --js` is different:** it reads each dev
 plugin's own result from the fresh log (`reloaded`/`failed`/`timeout`) and exits 1
 unless all reloaded — a JS syntax error showed up as `failed` in the live check.
@@ -232,8 +230,8 @@ Consolidated; each is explained where it is listed.
 
 1. **HTTP 200, or an `eventSink` `OK`** — transport only (above).
 2. **`loading == 0` alone** — page-ready trap (above).
-3. **A clean plain `mdev reload`/`preview` exit for a `.view` syntax change** — the
-   lexer blind spot (above).
+3. **A clean plain `mdev reload`/`preview` exit for a `.view` syntax change** — a
+   short log check, not the rendered result (above).
 4. **A matching screenshot hash as evidence of *no* change** — identity only
    (above).
 5. **A clean `tsc` as evidence a call is correct** — declarations are `any`-heavy
