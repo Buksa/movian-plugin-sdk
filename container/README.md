@@ -1,27 +1,38 @@
-# Movian container
+# Movian containers
 
-One image to test plugins and build the core (`Dockerfile`: Ubuntu 26.04, linux/amd64, rootless Podman): Movian M7
-built from a pinned commit, the released Movian Go, this SDK with its pinned `mdev`, Xvfb and a silent PulseAudio
-sink. It is not published to a registry: build it yourself. `compose` is not supported or tested.
+Two images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
+
+- `movian-dev-env` checks plugins: Movian M7 built from a pinned commit, the released Movian Go, `movian-analyze`,
+  this SDK with its pinned `mdev`, Xvfb and a silent PulseAudio sink. No compilers.
+- `movian-build` is the same plus what builds the M7 core and Movian Go for Linux: compilers, `gdb`, `-dev` packages, Go,
+  `gopls`, GLFW and FFmpeg. A fresh build runs in the same container.
+
+They are not published to a registry: build them yourself. `compose` is not supported or tested.
 
 Run this in bash, in this directory. `PLUGIN` (your plugin), `OUT` (an existing directory for screenshots and
-reports) and `WT` (a core checkout) are absolute paths.
+reports), `WT` (a core checkout) and `GO` (a Movian Go checkout) are absolute paths.
 
 ```sh
-IMAGE=movian-dev-env
 # DEV_UID/DEV_GID must be yours (not 0), or mounted directories are not writable; lower BUILD_JOBS if memory is short
-podman build --build-arg BUILD_JOBS=4 --build-arg DEV_UID=$(id -u) --build-arg DEV_GID=$(id -g) -t $IMAGE .
+ARGS="--build-arg BUILD_JOBS=4 --build-arg DEV_UID=$(id -u) --build-arg DEV_GID=$(id -g)"
+podman build $ARGS --target movian-dev-env -t movian-dev-env .
+podman build $ARGS --target movian-build -t movian-build .        # only to build the core or Movian Go
 # used by every mode
 RUN="--userns=keep-id --cap-drop=all --security-opt=no-new-privileges --shm-size=512m"
 # run after every `podman run -d`: waits up to 30 s for Xvfb and PulseAudio
 ready() { podman exec "$1" timeout 30 sh -c 'until [ -f "$XDG_RUNTIME_DIR/ready" ]; do sleep 0.2; done'; }
 ```
 
-The image installs the SDK commit `SDK_REF` from GitHub, not this checkout: local changes are not in it. To test
+**If you used the earlier single image:** plugin commands are the same with a rebuilt `movian-dev-env`. Building the core and
+`gdb` moved to `movian-build`: use that name in the `core` commands. `movian-dev-env` keeps only the core files that M7,
+`mdev` and the SDK read: no Git data and no build tree, so `mdev doctor` no longer prints the core's commit (it is
+`CORE_REF` in the `Dockerfile`). A build without `--target` makes `movian-build`.
+
+The images install the SDK commit `SDK_REF` from GitHub, not this checkout: local changes are not in it. To test
 another commit, add `--build-arg SDK_REF=<full pushed SHA>`.
 
 The commands here pass in no ports, host sockets, devices or $HOME, only the directories you mount. The container
-can read and change everything under `PLUGIN`, `WT` and `OUT`, including files like `.env` or credentials in
+can read and change everything under `PLUGIN`, `WT`, `GO` and `OUT`, including files like `.env` or credentials in
 `.git/config`; a common `.git` mounted `:ro` is still readable. `--network none` blocks the network, not access to
 these files, and online mode can send them out.
 
@@ -31,7 +42,7 @@ Start `mdev` sessions through `podman exec`, stop them with `mdev stop`. `podman
 ## lab: plugins without a network
 
 ```sh
-podman run -d --name movian-lab $RUN --network none -v "$PLUGIN:/workspace" -v "$OUT:/artifacts" $IMAGE
+podman run -d --name movian-lab $RUN --network none -v "$PLUGIN:/workspace" -v "$OUT:/artifacts" movian-dev-env
 ready movian-lab
 podman exec movian-lab lab-smoke.sh c      # M7
 podman exec movian-lab lab-smoke.sh go     # Movian Go
@@ -77,7 +88,7 @@ It needs its common `.git` too: mount both at their host paths instead of `/work
 
 ```sh
 GIT=$(git -C "$PLUGIN" rev-parse --path-format=absolute --git-common-dir)
-podman run -d --name movian-lab $RUN --network none -v "$PLUGIN:$PLUGIN" -v "$GIT:$GIT:ro" -v "$OUT:/artifacts" -w "$PLUGIN" $IMAGE
+podman run -d --name movian-lab $RUN --network none -v "$PLUGIN:$PLUGIN" -v "$GIT:$GIT:ro" -v "$OUT:/artifacts" -w "$PLUGIN" movian-dev-env
 ```
 
 ## online: real sources
@@ -93,7 +104,7 @@ Source and `.git` stay on the host (the common `.git` is read-only inside); fetc
 git -C "$WT" submodule update --init --depth=1 ext/libav ext/libsmb2 ext/gumbo-parser ext/vmir
 GIT=$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)
 podman run -d --name movian-core $RUN --network none -v "$WT:$WT" -v "$GIT:$GIT:ro" -v "$OUT:/artifacts" \
-  -e MOVIAN_CORE="$WT" -w "$WT" $IMAGE
+  -e MOVIAN_CORE="$WT" -w "$WT" movian-build
 ready movian-core
 CC='gcc -Wno-error=discarded-qualifiers'
 podman exec movian-core ./support/configure-linux-debug.sh --disable-avahi
@@ -109,18 +120,42 @@ submodule. It still finishes; update submodules on the host.
 The compiler is newer than the one in the core's CI (Ubuntu 24.04), and `CC` above turns one of its errors into a
 warning: a clean build here does not replace CI.
 
-Edit in a mounted checkout, as above: `make` in the image's own `/opt/movian/core` recompiles everything.
-
 Build output is `$WT/build.debug` and stays owned by you. Keep a worktree either for host builds or for
 container builds; remove `build.debug` when switching (CMake caches tool paths from the other system).
 
 `gdb` attaches to `mdev`-launched M7 and can launch any program without extra permissions. Attaching to
 another process needs a separate debug container started with `--cap-add=SYS_PTRACE`.
 
+## go: building Movian Go
+
+The checkout stays on the host. Go's build and module caches are in two named volumes, so the next container reuses them.
+
+```sh
+podman run -d --name movian-go $RUN -v "$GO:$GO" -v "$OUT:/artifacts" \
+  -v movian-go-build:/home/movian/.cache/go-build -v movian-go-mod:/home/movian/go/pkg/mod \
+  -e LIBRARY_PATH=/opt/movian/ffmpeg/lib -e MOVIAN_GO_BINARY="$GO/movian-go-bundle" -w "$GO" movian-build
+ready movian-go
+podman exec movian-go make linux-bundle FFMPEG_PREFIX=/opt/movian/ffmpeg    # repeat after each edit
+podman exec movian-go lab-smoke.sh go
+podman stop -t 45 movian-go && podman rm movian-go
+```
+
+`linux-bundle` puts the skins and fonts into the program, so it runs from any directory. If the checkout is a Git worktree, mount its
+common `.git` as in the core section. This container has a network because the first build downloads modules; with full
+caches `--network none` works too.
+
+FFmpeg and GLFW come from the image, built by Movian Go's own scripts at `MOVIAN_GO_REF`; nothing is copied into the checkout.
+The linker looks in the checkout's `ffmpeg/lib` first, then in `LIBRARY_PATH`. If your branch changes
+`scripts/build_ffmpeg.sh`, `scripts/deps.env` or `ffmpeg/patches`, run `./scripts/build_ffmpeg.sh` in the container and
+`make linux-bundle` without `FFMPEG_PREFIX`: the checkout's own libraries win (the script also rewrites tracked `.pc` files).
+
+Movian Go's CI builds its releases on `ubuntu-latest`. This image is newer (Ubuntu 26.04), so a program built here may not start on
+older systems: use it for development, not as a release. CEF, Windows and Android builds are not covered.
+
 ## Updating the versions
 
-All versions are in the `Dockerfile`: `SDK_REF` and `CORE_REF` (full commit SHAs), the Movian Go URL with its sha256,
-TypeScript, and the two base images by digest. apt packages are not pinned: a rebuild takes the current ones.
+All versions are in the `Dockerfile`: `SDK_REF`, `CORE_REF` and `MOVIAN_GO_REF` (full commit SHAs; the last one only for
+FFmpeg and GLFW), the Movian Go and Go downloads with their sha256, gopls, TypeScript, and the two base images by digest. apt packages are not pinned: a rebuild takes the current ones.
 
 To refresh a base image, pull its tag and put a printed digest after `tag@` (either one works on amd64):
 
