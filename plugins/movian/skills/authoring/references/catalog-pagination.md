@@ -70,6 +70,8 @@ The demand include is tuned for batches of 25. With 15 or more cards remaining, 
 
 ## Verify in M7
 
+An agent adds `--display :N` to `mdev run`: `movian:run`, "Agents: use a private display".
+
 ```sh
 mdev pagination --demo ./pagerdemo
 mdev run --name pagerdemo -p ./pagerdemo

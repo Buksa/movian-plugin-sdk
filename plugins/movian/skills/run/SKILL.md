@@ -55,6 +55,28 @@ differs from the Python mdev is under "Moving from the Python mdev" below.
 `cmd/mdev/core.go:18-31`), so every command works from any cwd. If it cannot, see
 `movian:locate`.
 
+## Agents: use a private display
+
+`mdev` refuses to start a player for an agent on the user's desktop (dev.29; DevKit README,
+"Agents and the desktop"). Start Xvfb once, keep its PID, and pass `--display` to every command
+that starts a player: `mdev run`, `mdev smoke run` when it launches the session itself,
+`mdev gdb capture` and `mdev gdb scenario`.
+
+```sh
+nohup Xvfb :191 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 & echo "Xvfb PID: $!"; sleep 2
+mdev run --name dev --display :191 -p .
+# when done: mdev stop --name dev, then kill that PID
+```
+
+- Take another number if `/tmp/.X191-lock` exists: that server belongs to someone else.
+- Do not wrap a named `mdev run` in `xvfb-run`: Xvfb ends when `mdev` detaches.
+- The other examples in these skills leave `--display` out; add it. Commands on a running
+  session (`open`, `shot`, `preview`, `reload`, ...) need no display.
+- `mdev legacy` has no `--display`: set `DISPLAY=:191` for it. A Movian binary started directly is
+  not checked at all: use `env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET DISPLAY=:191 GDK_BACKEND=x11 GLFW_PLATFORM=x11`.
+- `--allow-desktop` lifts the check for one command. Pass it only when the user asked for a window
+  on their desktop. Off Linux `mdev` cannot verify Xvfb, so an agent always needs the flag: ask first.
+
 ## The loop
 
 Every command acts on one **named session**. Always pass `--name`: `run` without
@@ -62,7 +84,7 @@ it is a foreground supervisor that blocks your shell
 (README, "Named background sessions": "An unnamed run remains a foreground supervisor").
 
 ```
-mdev run  --name dev -p . [--skin DIR] [--dev-flags K=1,K2=1] [--libav-log] [--wipe] [START_URL]
+mdev run  --name dev [--display :N] -p . [--skin DIR] [--dev-flags K=1,K2=1] [--libav-log] [--wipe] [START_URL]
 mdev open --name dev [--timeout 20s] URL
 mdev shot --name dev [--out PATH] [--if-changed]
 mdev stop --name dev

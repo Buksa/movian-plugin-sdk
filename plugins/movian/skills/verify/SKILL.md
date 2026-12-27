@@ -187,6 +187,8 @@ Before trusting evidence at any level, prove the instance is alive:
 mdev smoke run health --name <the instance you just launched>
 ```
 
+An agent launches it on a private display: `movian:run`, "Agents: use a private display".
+
 Pass the **same `--name` you launched**, or you are probing a different process
 than the one you are about to trust (the DevKit refuses a name whose lease is gone).
 A failed `health` step exits 2 (`smoke_command.go:606-610`): `mdev stop --name N` and

@@ -16,7 +16,8 @@ Use the smallest flow that can prove the change.
 
 ## Launch
 
-Use `mdev run --name N -p <plugin-dir> [start_url]` (see the `movian:run` skill) for
+Use `mdev run --name N -p <plugin-dir> [start_url]` (see the `movian:run` skill; an agent adds
+`--display :N`, its section "Agents: use a private display") for
 ordinary plugin smoke runs. It launches with `-d --disable-upgrades
 --persistent ... --cache ...` from the core checkout root
 (`runtime_session_unix.go:333`; `/proc/PID/cmdline` and cwd of a run) and

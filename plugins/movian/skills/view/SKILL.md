@@ -46,7 +46,8 @@ or in the core's `glwskins/`.
 All commands work from your plugin repo; `mdev` resolves the core itself. Where
 a path into the core checkout is needed, `$(mdev core)` supplies it. Command syntax
 is the DevKit's (`movian:run`): every attached command takes `--name SESSION`, and
-flags go **before** the path or URL.
+flags go **before** the path or URL. An agent adds `--display :N` to every `mdev run` below:
+`movian:run`, "Agents: use a private display".
 
 ## Where to iterate: order of work
 
