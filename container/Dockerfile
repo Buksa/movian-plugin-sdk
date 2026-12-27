@@ -8,10 +8,6 @@ ARG BUILD_PACKAGES="build-essential pkg-config cmake yasm gdb \
     libva-dev libvulkan-dev libdrm-dev libbz2-dev liblzma-dev libglib2.0-dev \
     libxkbcommon-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev"
 
-# only used to fetch the pinned TypeScript; node itself is the distribution package
-FROM docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS tsc
-RUN npm install -g typescript@5.7.3
-
 # run-time packages, the user and the environment: the common part of all stages
 FROM docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS base
 ARG TARGETARCH
@@ -24,8 +20,6 @@ RUN test "$TARGETARCH" = amd64 && apt-get update && apt-get install -y --no-inst
     nodejs fonts-dejavu-core pulseaudio pulseaudio-utils libasound2-plugins tini \
     && rm -rf /var/lib/apt/lists/* \
     && printf 'pcm.!default pulse\nctl.!default pulse\n' > /etc/asound.conf
-COPY --from=tsc /usr/local/lib/node_modules/typescript /usr/local/lib/node_modules/typescript
-RUN ln -s ../lib/node_modules/typescript/bin/tsc /usr/local/bin/tsc
 
 ARG DEV_UID=1000
 ARG DEV_GID=1000
@@ -63,7 +57,7 @@ RUN checkout-pinned.sh https://github.com/Buksa/movian.git "$CORE_REF" "$MOVIAN_
 # with its sources, found through the .d files.
 RUN cd "$MOVIAN_CORE" && mkdir /out && cp -a --parents -t /out LICENSE licenses res glwskins lang generated docs plugin_examples \
       Makefile src ext/duktape support/configure.inc support/devtools \
-      build.debug/movian build.debug/movian-analyze build.debug/config.h && \
+      build.debug/movian build.debug/movian-analyze build.debug/config.h build.debug/config.mak && \
     find build.debug -name '*.d' -exec cp -a --parents -t /out {} +
 
 FROM toolchain AS go-deps
@@ -77,12 +71,16 @@ RUN curl -fsSL -o /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz && \
 RUN checkout-pinned.sh https://github.com/czz/movian-go.git "$MOVIAN_GO_REF" /src && cd /src && \
     ./scripts/build_glfw_linux.sh && \
     cp -a third_party/glfw/linux/include third_party/glfw/linux/lib /out/ && \
-    sed -i 's|^prefix=.*|prefix=/usr/local|' /out/lib/pkgconfig/glfw3.pc && \
+    sed -i 's|/src/third_party/glfw/linux|/usr/local|' /out/lib/pkgconfig/glfw3.pc && \
     FFMPEG_JOBS="$BUILD_JOBS" FFMPEG_PREFIX=/opt/movian/ffmpeg \
       FFMPEG_SRC_TAR=/src/ffmpeg/ffmpeg-9.0.1.tar.xz ./scripts/build_ffmpeg.sh && \
     rm -rf /opt/movian/ffmpeg/ffmpeg-* /opt/movian/ffmpeg/share
 
 FROM base AS movian-dev-env
+RUN curl -fsSL -o /tmp/ts.tgz https://registry.npmjs.org/typescript/-/typescript-5.7.3.tgz && \
+    echo '80cfca1254bab8e81d639178e42d6406d856fba6e34cad60d1ab50ee6e5f7ebb  /tmp/ts.tgz' | sha256sum -c && \
+    mkdir /usr/local/lib/typescript && tar -xzf /tmp/ts.tgz -C /usr/local/lib/typescript --strip-components=1 && \
+    ln -s ../lib/typescript/bin/tsc /usr/local/bin/tsc && rm /tmp/ts.tgz
 USER movian
 WORKDIR /opt/movian
 COPY --from=core /out core
@@ -112,4 +110,5 @@ COPY --from=go-deps /opt/movian/ffmpeg /opt/movian/ffmpeg
 ENV PATH=/usr/local/go/bin:$PATH
 USER movian
 # a new named volume takes the owner of the directory it covers
-RUN mkdir -p ~/.cache/go-build ~/go/pkg/mod && go version && gopls version && gdb --version && pkg-config --modversion glfw3
+RUN mkdir -p ~/.cache/go-build ~/go/pkg/mod && go version && gopls version && gdb --version && \
+    pkg-config --cflags --libs glfw3 && ! pkg-config --cflags --libs glfw3 | grep /src

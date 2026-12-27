@@ -133,7 +133,7 @@ The checkout stays on the host. Go's build and module caches are in two named vo
 ```sh
 podman run -d --name movian-go $RUN -v "$GO:$GO" -v "$OUT:/artifacts" \
   -v movian-go-build:/home/movian/.cache/go-build -v movian-go-mod:/home/movian/go/pkg/mod \
-  -e LIBRARY_PATH=/opt/movian/ffmpeg/lib -e MOVIAN_GO_BINARY="$GO/movian-go-bundle" -w "$GO" movian-build
+  -e CGO_LDFLAGS="-L/opt/movian/ffmpeg/lib -L/usr/local/lib" -e MOVIAN_GO_BINARY="$GO/movian-go-bundle" -w "$GO" movian-build
 ready movian-go
 podman exec movian-go make linux-bundle FFMPEG_PREFIX=/opt/movian/ffmpeg    # repeat after each edit
 podman exec movian-go lab-smoke.sh go
@@ -145,9 +145,17 @@ common `.git` as in the core section. This container has a network because the f
 caches `--network none` works too.
 
 FFmpeg and GLFW come from the image, built by Movian Go's own scripts at `MOVIAN_GO_REF`; nothing is copied into the checkout.
-The linker looks in the checkout's `ffmpeg/lib` first, then in `LIBRARY_PATH`. If your branch changes
-`scripts/build_ffmpeg.sh`, `scripts/deps.env` or `ffmpeg/patches`, run `./scripts/build_ffmpeg.sh` in the container and
-`make linux-bundle` without `FFMPEG_PREFIX`: the checkout's own libraries win (the script also rewrites tracked `.pc` files).
+`CGO_LDFLAGS` puts them before any libraries the checkout already has.
+
+If your branch changes `scripts/build_ffmpeg.sh`, `scripts/deps.env` or `ffmpeg/patches`, link the checkout's own libraries:
+
+```sh
+podman exec movian-go ./scripts/build_ffmpeg.sh        # also rewrites tracked .pc files; --force to build again
+podman exec -e CGO_LDFLAGS= movian-go make linux-bundle
+```
+
+Go's build cache does not notice a rebuilt C library. Run `podman exec movian-go go clean -cache` each time FFmpeg or GLFW was built
+again, in the image (a new `MOVIAN_GO_REF`) or in the checkout; downloaded modules stay.
 
 Movian Go's CI builds its releases on `ubuntu-latest`. This image is newer (Ubuntu 26.04), so a program built here may not start on
 older systems: use it for development, not as a release. CEF, Windows and Android builds are not covered.
@@ -155,9 +163,10 @@ older systems: use it for development, not as a release. CEF, Windows and Androi
 ## Updating the versions
 
 All versions are in the `Dockerfile`: `SDK_REF`, `CORE_REF` and `MOVIAN_GO_REF` (full commit SHAs; the last one only for
-FFmpeg and GLFW), the Movian Go and Go downloads with their sha256, gopls, TypeScript, and the two base images by digest. apt packages are not pinned: a rebuild takes the current ones.
+FFmpeg and GLFW), the Movian Go and Go downloads with their sha256, gopls by version (checked by Go's checksum database),
+TypeScript with its sha256, and the base image by digest. apt packages are not pinned: a rebuild takes the current ones.
 
-To refresh a base image, pull its tag and put a printed digest after `tag@` (either one works on amd64):
+To refresh the base image, pull its tag and put a printed digest after `tag@` (either one works on amd64):
 
 ```sh
 podman pull docker.io/library/ubuntu:26.04
