@@ -46,7 +46,8 @@ or in the core's `glwskins/`.
 All commands work from your plugin repo; `mdev` resolves the core itself. Where
 a path into the core checkout is needed, `$(mdev core)` supplies it. Command syntax
 is the DevKit's (`movian:run`): every attached command takes `--name SESSION`, and
-flags go **before** the path or URL.
+flags go **before** the path or URL. An agent adds `--display :N` to every `mdev run` below:
+`movian:run`, "Agents: use a private display".
 
 ## Where to iterate: order of work
 
@@ -56,7 +57,7 @@ Preserve the existing card layout; `mdev pagination --custom-view DIR` adds only
 
 0. **Static check first, offline:** `mdev check views` (below) — no session, a fraction of a second.
 1. **Layout first, in `mdev preview`** on a fixture: one view, no navbar or real data,
-   a second per render, and a broken view exits 1 (below). Put the fixture next to the view.
+   a second per render, and an error in that view exits 1 (limits below). Put the fixture next to the view.
 2. **Focus, real data and JS in the live plugin**: `mdev run --name dev -p .`, then
    `open` / `key` / `shot` / `props` (`movian:run`). A fixture cannot show real focus
    order, key handling, or what the plugin JS actually puts in the props.
@@ -125,19 +126,15 @@ just the file you edited — so an unrelated view with a pre-existing error will
 surface on every reload. That also makes reload a full-fidelity replay of a fresh
 launch's view loading.
 
-### Known false green
+### What a clean reload proves
 
 Plain `reload` reports `"evidence":"observed fresh log for GLW errors (ReloadUI emits
-no per-plugin results)"` — it looks for `GLW [ERROR]: View error` and `Error FILE:LINE:`
-lines (`runtime_reload.go:24`); `preview` adds the helper's own error line
-(`runtime_views.go:195`). The Python mdev's same check missed a `.view` **lexer**
-error (an unterminated string literal) and a failure to open the target file: it
-exited 0 while the view did not load. The DevKit's patterns were **not** tried against
-those two cases, so keep the rule:
+no per-plugin results)"`. It exited 1 and named the file for a missing view, a missing
+include and an unterminated string, on C and on Movian Go (run, dev.29); other errors were not tried.
 
-never treat a green reload as full proof for a change that could fail at
-lexer level or on a path typo. Follow with `mdev log --name dev --tail 40` or a
-screenshot, and look for any `GLW` line near the reload.
+A green reload only means that no fresh log line matched its GLW error patterns within 2 s (`--settle`). It says nothing about
+layout, props or an unsupported builtin: follow with a screenshot, and look for any `GLW`
+line in `mdev log --name dev --tail 40`.
 
 ## Reloading plugin JS is a different command
 
@@ -209,7 +206,7 @@ Full schema and worked examples: `$(mdev core)/support/devtools/viewpreview/`
 `fixtures/directory-nodes.json` (12 items) and `views/demo-list.view`, the target
 view that consumes both.
 
-**A broken preview is never a silent black screen.** Two kinds of error. `mdev` checks the
+**What a broken preview reports.** Two kinds of error. `mdev` checks the
 input paths itself before opening the route: a missing view or fixture, or one outside the
 session's `-p` dirs, fails with `mdev: ...` on stderr and exit 1, and **no helper page is
 opened**. Past that, malformed fixture JSON or any exception applying it is caught: the page
@@ -221,8 +218,10 @@ caught in JS, but is logged as `GLW [ERROR]: Error <file>:<line>: <message>`.
 `GLW [ERROR]` line that names your view file, and **exits 1** with `mdev: preview error: <line>`
 on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9 (dev.10 adds only the cleanups above): an unclosed `{` gave
 `Unexpected end of file`, an unterminated string gave `Unterminated quote`, a missing
-`--fixture` file gave `mdev: read preview input ...`; each exit 1. That is `preview`
-only: plain `reload` is still not proven for lexer errors (see Known false green).
+`--fixture` file gave `mdev: read preview input ...`; each exit 1. A missing
+file included by an *included* view is not caught: `preview` exits 0 (run, dev.29, both engines),
+because the error names the inner file. So exit 0 means no matching error for the previewed view or
+the helper; read `mdev log` and the screenshot too.
 
 Worth restating:
 

@@ -2,7 +2,8 @@
 
 Use this reference when choosing launch flags for Movian plugin tests. Most
 of this is available through `mdev run` (see `movian:run`); flags not yet
-exposed by `mdev` need a fallback direct launch.
+exposed by `mdev` need a fallback direct launch. An agent runs both on a private display;
+`mdev` does not check a direct launch: `movian:run`, "Agents: use a private display".
 
 ## Default Plugin Smoke Launch
 

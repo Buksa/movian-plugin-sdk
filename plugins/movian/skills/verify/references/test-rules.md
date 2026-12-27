@@ -16,7 +16,8 @@ Use the smallest flow that can prove the change.
 
 ## Launch
 
-Use `mdev run --name N -p <plugin-dir> [start_url]` (see the `movian:run` skill) for
+Use `mdev run --name N -p <plugin-dir> [start_url]` (see the `movian:run` skill; an agent adds
+`--display :N`, its section "Agents: use a private display") for
 ordinary plugin smoke runs. It launches with `-d --disable-upgrades
 --persistent ... --cache ...` from the core checkout root
 (`runtime_session_unix.go:333`; `/proc/PID/cmdline` and cwd of a run) and
@@ -226,8 +227,8 @@ For `.view` changes:
 - check that artwork sources are concrete Movian-supported images;
 - treat `webp`, literal `null`, and JSON `imageset:[...]` strings as suspect
   unless the current build has been proven to load them;
-- remember the reload false-green blind spot (SKILL.md) — a clean exit does
-  not prove the view has no lexer/file error.
+- a clean `reload`/`preview` exit is a short log check, not the rendered result (SKILL.md,
+  "Limits of a clean reload or preview").
 
 For pointer/touch scrolling, capture a short screenshot sequence rather than
 only the final state — see `glw-pointer-touch-smoke.md` for the full matrix.

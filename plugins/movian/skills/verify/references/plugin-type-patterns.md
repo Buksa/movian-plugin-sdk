@@ -16,6 +16,8 @@ before calling a red run a plugin bug.
 
 ## Plugin-Type Testing Patterns
 
+An agent adds `--display :N` to every `mdev run` below: `movian:run`, "Agents: use a private display".
+
 ### Media Source Plugins (e.g., anilibria, streaming services)
 
 **Characteristics**: Fetch catalog/metadata from HTTP APIs, render item lists, play media via Movian's player.
@@ -103,7 +105,7 @@ mdev open --name dev --timeout 10s 'skin:home'
 rm -f /tmp/skin-default.png; mdev shot --name dev --out /tmp/skin-default.png
 mdev log --name dev --errors
 # Drive focus (see caveat) then capture
-mdev x11 key --display "${DISPLAY:?}" Down Down Activate   # real X11 keypresses (needs xdotool)
+mdev x11 key --display :N Down Down Activate   # real X11 keypresses (needs xdotool); :N is the display of the run above
 rm -f /tmp/skin-focused.png; mdev shot --name dev --out /tmp/skin-focused.png
 mdev stop --name dev
 ```

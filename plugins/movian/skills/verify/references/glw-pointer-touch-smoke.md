@@ -35,7 +35,8 @@ scrollbar only in that copy, and load the temporary plugin with `mdev run --name
 ## Input Matrix
 
 Launch Movian with an isolated profile and `--pointer-is-touch` for touch
-gestures (fallback direct launch; not an `mdev run` flag in the DevKit's `run -h` either). Use
+gestures (fallback direct launch; not an `mdev run` flag in the DevKit's `run -h` either; an agent
+needs the private display from `movian:run`). Use
 `mdev x11 move|drag|wheel` for pointer input and `mdev x11 key` for visible keyboard focus
 (needs `xdotool`; only `x11 key` was run, `application_effect_verified:false`).
 

@@ -104,19 +104,17 @@ title and type, and for redirects also the expected `currentpage.url`.
   asynchronously and can land slightly *after* the page reports ready. Poll the
   log over a short settle window rather than reading it once.
 
-## Known false green: reload exit codes
+## Limits of a clean reload or preview
 
 Plain `mdev reload --name N` (no `--js`) and `mdev preview` only check the log for GLW
 errors (`reload` says so in its JSON: `"evidence":"observed fresh log for GLW errors
-(ReloadUI emits no per-plugin results)"`). The Python reload grepped only for GLW
-**parser/preprocessor** errors; the DevKit's reload looks for `GLW [ERROR]: View error` or `Error FILE:LINE:` lines
-(`runtime_reload.go:24`) and was not tried against a lexer error. Until it is, assume
-the blind spot: a `.view` **lexer** error — an unterminated string literal, say — or a
-failed file open on the target `.view` may match no pattern and be invisible
-to their exit code, so a clean reload could be reported while the view did not load.
+(ReloadUI emits no per-plugin results)"`). With dev.29 `reload` exited 1 and named the file for a
+missing view, a missing include and an unterminated string, on C and on Movian Go (run); other
+errors were not tried. `preview` counts only errors that name the previewed view, or come from its
+helper: it exited 0 when an included view included a missing file (run, dev.29, both engines).
 
-Never accept a bare `mdev reload`/`preview` exit 0 as proof for a `.view` syntax
-change. Read `mdev log --name N --tail 40` and look for any `GLW` line near the
+An exit 0 therefore means "no matching error line in a short window", not "no error" and not
+"the view is right". Read `mdev log --name N --tail 40` and look for any `GLW` line near the
 reload, or take a screenshot. **`reload --js` is different:** it reads each dev
 plugin's own result from the fresh log (`reloaded`/`failed`/`timeout`) and exits 1
 unless all reloaded — a JS syntax error showed up as `failed` in the live check.
@@ -187,6 +185,8 @@ Before trusting evidence at any level, prove the instance is alive:
 mdev smoke run health --name <the instance you just launched>
 ```
 
+An agent launches it on a private display: `movian:run`, "Agents: use a private display".
+
 Pass the **same `--name` you launched**, or you are probing a different process
 than the one you are about to trust (the DevKit refuses a name whose lease is gone).
 A failed `health` step exits 2 (`smoke_command.go:606-610`): `mdev stop --name N` and
@@ -230,8 +230,8 @@ Consolidated; each is explained where it is listed.
 
 1. **HTTP 200, or an `eventSink` `OK`** — transport only (above).
 2. **`loading == 0` alone** — page-ready trap (above).
-3. **A clean plain `mdev reload`/`preview` exit for a `.view` syntax change** — the
-   lexer blind spot (above).
+3. **A clean plain `mdev reload`/`preview` exit for a `.view` syntax change** — a
+   short log check, not the rendered result (above).
 4. **A matching screenshot hash as evidence of *no* change** — identity only
    (above).
 5. **A clean `tsc` as evidence a call is correct** — declarations are `any`-heavy
