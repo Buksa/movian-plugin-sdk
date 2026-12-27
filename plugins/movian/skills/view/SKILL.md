@@ -57,7 +57,7 @@ Preserve the existing card layout; `mdev pagination --custom-view DIR` adds only
 
 0. **Static check first, offline:** `mdev check views` (below) — no session, a fraction of a second.
 1. **Layout first, in `mdev preview`** on a fixture: one view, no navbar or real data,
-   a second per render, and a broken view exits 1 (below). Put the fixture next to the view.
+   a second per render, and an error in that view exits 1 (limits below). Put the fixture next to the view.
 2. **Focus, real data and JS in the live plugin**: `mdev run --name dev -p .`, then
    `open` / `key` / `shot` / `props` (`movian:run`). A fixture cannot show real focus
    order, key handling, or what the plugin JS actually puts in the props.
@@ -129,10 +129,10 @@ launch's view loading.
 ### What a clean reload proves
 
 Plain `reload` reports `"evidence":"observed fresh log for GLW errors (ReloadUI emits
-no per-plugin results)"`. It exits 1 and names the file for a missing view, a missing include
-and an unterminated string, on C and on Movian Go (run, dev.29).
+no per-plugin results)"`. It exited 1 and named the file for a missing view, a missing
+include and an unterminated string, on C and on Movian Go (run, dev.29); other errors were not tried.
 
-A green reload only means that no such line appeared within 2 s (`--settle`). It says nothing about
+A green reload only means that no fresh log line matched its GLW error patterns within 2 s (`--settle`). It says nothing about
 layout, props or an unsupported builtin: follow with a screenshot, and look for any `GLW`
 line in `mdev log --name dev --tail 40`.
 
@@ -206,7 +206,7 @@ Full schema and worked examples: `$(mdev core)/support/devtools/viewpreview/`
 `fixtures/directory-nodes.json` (12 items) and `views/demo-list.view`, the target
 view that consumes both.
 
-**A broken preview is never a silent black screen.** Two kinds of error. `mdev` checks the
+**What a broken preview reports.** Two kinds of error. `mdev` checks the
 input paths itself before opening the route: a missing view or fixture, or one outside the
 session's `-p` dirs, fails with `mdev: ...` on stderr and exit 1, and **no helper page is
 opened**. Past that, malformed fixture JSON or any exception applying it is caught: the page
@@ -220,7 +220,8 @@ on stderr if either appears (`runtime_views.go:192-195`). Run on dev.9 (dev.10 a
 `Unexpected end of file`, an unterminated string gave `Unterminated quote`, a missing
 `--fixture` file gave `mdev: read preview input ...`; each exit 1. A missing
 file included by an *included* view is not caught: `preview` exits 0 (run, dev.29, both engines),
-because the error names the inner file. Plain `reload` counts every view error.
+because the error names the inner file. So exit 0 means no matching error for the previewed view or
+the helper; read `mdev log` and the screenshot too.
 
 Worth restating:
 

@@ -108,13 +108,13 @@ title and type, and for redirects also the expected `currentpage.url`.
 
 Plain `mdev reload --name N` (no `--js`) and `mdev preview` only check the log for GLW
 errors (`reload` says so in its JSON: `"evidence":"observed fresh log for GLW errors
-(ReloadUI emits no per-plugin results)"`). With dev.29 `reload` exits 1 and names the file for a
-missing view, a missing include and an unterminated string, on C and on Movian Go (run).
-`preview` still exits 0 when a view included by the previewed one includes a missing file
-(run, dev.29, both engines): it counts only errors that name the previewed file.
+(ReloadUI emits no per-plugin results)"`). With dev.29 `reload` exited 1 and named the file for a
+missing view, a missing include and an unterminated string, on C and on Movian Go (run); other
+errors were not tried. `preview` counts only errors that name the previewed view, or come from its
+helper: it exited 0 when an included view included a missing file (run, dev.29, both engines).
 
-An exit 0 therefore means "no known GLW error line in a short window", not "the view is
-right". Read `mdev log --name N --tail 40` and look for any `GLW` line near the
+An exit 0 therefore means "no matching error line in a short window", not "no error" and not
+"the view is right". Read `mdev log --name N --tail 40` and look for any `GLW` line near the
 reload, or take a screenshot. **`reload --js` is different:** it reads each dev
 plugin's own result from the fresh log (`reloaded`/`failed`/`timeout`) and exits 1
 unless all reloaded — a JS syntax error showed up as `failed` in the live check.

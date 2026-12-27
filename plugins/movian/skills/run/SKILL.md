@@ -58,22 +58,29 @@ differs from the Python mdev is under "Moving from the Python mdev" below.
 ## Agents: use a private display
 
 `mdev` refuses to start a player for an agent on the user's desktop (dev.29; DevKit README,
-"Agents and the desktop"). Start Xvfb once, keep its PID, and pass `--display` to every command
+"Agents and the desktop"). Start your own Xvfb once and pass `--display` to every command
 that starts a player: `mdev run`, `mdev smoke run` when it launches the session itself,
 `mdev gdb capture` and `mdev gdb scenario`.
 
-```sh
-nohup Xvfb :191 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 & echo "Xvfb PID: $!"; sleep 2
-mdev run --name dev --display :191 -p .
+```bash
+for n in 191 192 193 194 195 196 197 198 199; do   # Xvfb exits if the number is taken: try the next
+  read -r -t 10 d < <(exec nohup Xvfb ":$n" -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3>&1 >/dev/null 2>&1) && break
+  kill $! 2>/dev/null
+done
+if [ -n "$d" ]; then echo "display :$d, Xvfb PID $!"; mdev run --name dev --display ":$d" -p .
+else echo "Xvfb did not start; not launching" >&2; false; fi
 # when done: mdev stop --name dev, then kill that PID
 ```
 
-- Take another number if `/tmp/.X191-lock` exists: that server belongs to someone else.
+- It needs bash. Note the printed display and PID: a later shell call does not have the variables.
+- Use only the display this block printed: the guard checks that a server is Xvfb, not who owns it.
+- Do not let `-displayfd` choose the number. Under WSLg, where `/tmp/.X11-unix` is read-only, it never
+  finishes, and with `-nolisten unix` it took `:0`, the desktop's number (run).
 - Do not wrap a named `mdev run` in `xvfb-run`: Xvfb ends when `mdev` detaches.
 - The other examples in these skills leave `--display` out; add it. Commands on a running
   session (`open`, `shot`, `preview`, `reload`, ...) need no display.
-- `mdev legacy` has no `--display`: set `DISPLAY=:191` for it. A Movian binary started directly is
-  not checked at all: use `env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET DISPLAY=:191 GDK_BACKEND=x11 GLFW_PLATFORM=x11`.
+- `mdev legacy` has no `--display`: set `DISPLAY=:N` for it. A Movian binary started directly is
+  not checked at all: use `env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET DISPLAY=:N GDK_BACKEND=x11 GLFW_PLATFORM=x11`.
 - `--allow-desktop` lifts the check for one command. Pass it only when the user asked for a window
   on their desktop. Off Linux `mdev` cannot verify Xvfb, so an agent always needs the flag: ask first.
 
@@ -201,9 +208,10 @@ not loaded at startup — read the log.
 
 Plain `reload` (no `--js`) only sends `ReloadUI` and checks for fresh GLW errors in
 the log; it reports `"evidence":"observed fresh log for GLW errors (ReloadUI
-emits no per-plugin results)"`. It exits 1 and names the file when a view cannot be opened
-or parsed, on C and on Movian Go (run, dev.29). **A clean exit is not proof of the
-result**: only log lines from a 2 s window (`--settle`) count, so take a `shot`. The `movian:view`
+emits no per-plugin results)"`. It exited 1 and named the file for a missing view, a
+missing include and an unterminated string, on C and on Movian Go (run, dev.29). **A clean exit is
+not proof of the result**: only fresh log lines that match its GLW error patterns within 2 s
+(`--settle`) count, so take a `shot`. The `movian:view`
 skill covers the edit/reload loop. **Older Movian Go builds do not reload dev plugins on
 `ReloadData`**: `reload --js` reports `timeout` there and exits 1 (run on `8.4.6.270.g9cb02`); builds from
 `8.4.6.290` do reload (README, "Verified reloads").
