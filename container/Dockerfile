@@ -111,8 +111,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl -fsSL -o /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz && \
     echo '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/go.tgz' | sha256sum -c && \
     tar -xzf /tmp/go.tgz -C /usr/local && rm /tmp/go.tgz
-# NDK 23.1.7779620, platform android-28 r06, build-tools 35.0.0. Google's index (repository2-3.xml in the same directory)
-# has only SHA-1; the SHA-256 were computed from files that matched it. chmod: the platform zip is readable by root only.
+# NDK 23.1.7779620, platform android-28 r06, build-tools 35.0.0. Google's index,
+# https://dl.google.com/android/repository/repository2-3.xml, has only sizes and SHA-1; the SHA-256 were computed from
+# files that matched both. chmod: the platform zip is readable by root only.
 RUN mkdir -p /opt/android/platforms /opt/android/build-tools /tmp/sdk && cd /tmp/sdk && \
     for f in android-ndk-r23b-linux.zip platform-28_r06.zip build-tools_r35_linux.zip; do \
       curl -fsSLO "https://dl.google.com/android/repository/$f" || exit 1; done && \

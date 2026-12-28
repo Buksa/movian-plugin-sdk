@@ -185,7 +185,8 @@ podman build $ARGS --build-arg ACCEPT_ANDROID_SDK_LICENSE=yes --target movian-an
 
 `KEY` is the absolute path of the debug keystore that signs the APK, usually `~/.android/debug.keystore`. Android
 installs an update only if it has the same key as the installed app, so use the same file everywhere. It is mounted
-read-only and is never in the image; without it no command below starts. Each command runs in a new container:
+read-only and is never in the image; without it no container below starts. `GO` must not contain spaces, `KEY` no comma.
+Each command runs in a new container:
 
 ```sh
 android() {
@@ -193,47 +194,46 @@ android() {
     -v movian-android-cache:/home/movian/.cache -v movian-go-mod:/home/movian/go/pkg/mod \
     --mount "type=bind,src=$KEY,dst=/home/movian/.android/debug.keystore,ro" movian-android "$@"
 }
-# SHA-256 of the key's certificate, written the way apksigner writes it
-CERT=$(android keytool -list -keystore /home/movian/.android/debug.keystore -storepass android |
-  sed -n 's/^Certificate fingerprint (SHA-256): //p' | tr -d : | tr A-F a-f); echo "$CERT"
+# SHA-256 of the key's certificate, written the way apksigner writes it; an empty line means that KEY is wrong
+CERT=$(set -o pipefail; android keytool -list -keystore /home/movian/.android/debug.keystore -storepass android |
+  sed -n 's/^Certificate fingerprint (SHA-256): //p' | tr -d : | tr A-F a-f) || CERT=; echo "$CERT"
 ```
 
-An error or an empty line means that `KEY` is wrong.
-
-Once per checkout, build FFmpeg and libxml2 with the checkout's own scripts. They stay in the checkout as ignored
-files. The script also rewrites tracked `.pc` files; restore them, or the APK's version ends in `-dirty`:
+Build FFmpeg and libxml2 with the checkout's own scripts. They stay in the checkout as ignored files. Run this block
+before the first build, even if the checkout was already built elsewhere, and again when the image has another NDK or Go,
+or when a change or branch switch touched `go.mod`, `scripts/` or `ffmpeg/patches`: neither the scripts nor Go notice
+all of that. If unsure, run it; with the next APK it takes 2 to 3 minutes on 16 threads.
 
 ```sh
-android ./scripts/build_libxml2_android.sh && android ./scripts/build_ffmpeg_android.sh &&
-  git -C "$GO" restore 'ffmpeg/android/*.pc'
+git -C "$GO" diff --exit-code --stat -- 'ffmpeg/android/*.pc' && {
+  chmod -R u+w "$GO/build" 2>/dev/null
+  rm -rf "${GO:?}/build" "$GO"/libcore_*.so "$GO"/ffmpeg/android/*/lib/*.a "$GO"/third_party/libxml2/android
+  android go clean -cache && android ./scripts/build_libxml2_android.sh && android ./scripts/build_ffmpeg_android.sh &&
+    git -C "$GO" restore 'ffmpeg/android/*.pc'
+}
 ```
+
+The FFmpeg script rewrites these tracked `.pc` files, and the last line restores them, or the APK's version would end in
+`-dirty`. If the block only lists `.pc` files and stops, they have changes: stage or commit yours, or restore them if a
+failed build left them.
 
 Then, after each edit, build `movian-go.apk` (arm64-v8a and armeabi-v7a). The last command prints the SHA-256 of the
 certificate that signed it, and fails if that is not your key's:
 
 ```sh
-[ -n "$CERT" ] && android make apk &&
-  android apksigner verify --print-certs "$GO/movian-go.apk" | grep "certificate SHA-256 digest: $CERT"
+[ -n "$CERT" ] && android make apk && (set -o pipefail
+  android apksigner verify --print-certs "$GO/movian-go.apk" | grep "certificate SHA-256 digest: $CERT")
 ```
 
-To compile only the Android part of `make check-all-tags`. It must print `[check]` lines for arm64, arm and the arm64
-link and no `SKIP`; no output means that nothing was checked. It overwrites `movian-go` in the checkout:
+To compile only the Android part of `make check-all-tags`. It fails if something was skipped or that part was not
+found, and overwrites `movian-go` in the checkout:
 
 ```sh
-android bash -o pipefail -c "make -n check-all-tags | sed -n '/^for ATAGS/,/^done/p' | bash"
+android bash -o pipefail -c 'make -n check-all-tags | sed -n "/^for ATAGS/,/^done/p" | bash |
+  awk "{print} /SKIP/ {bad=1} /cmd link/ {ok=1} END {exit bad || !ok}"'
 ```
 
-The scripts keep libraries that exist, and Go does not notice new ones. If `scripts/deps.env`,
-`scripts/build_*_android.sh` or `ffmpeg/patches` changed, remove the old output, then repeat both steps:
-
-```sh
-rm -rf "$GO"/libcore_*.so "$GO"/ffmpeg/android/*/lib/*.a "$GO"/third_party/libxml2/android
-android go clean -cache
-```
-
-Use a separate checkout for this image, or remove `build` first (`chmod -R u+w "$GO/build" && rm -rf "$GO/build"`): it
-stores the path of the Go that made it, and an arm build with another Go would silently miss a patch. If the checkout
-is a Git worktree, mount its common `.git` as in the core section.
+If the checkout is a Git worktree, mount its common `.git` as in the core section.
 
 ## Updating the versions
 
