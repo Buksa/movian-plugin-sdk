@@ -1,11 +1,13 @@
 # Movian containers
 
-Two images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
+Three images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
 
 - `movian-dev-env` checks plugins: Movian M7 built from a pinned commit, the released Movian Go, `movian-analyze`,
   this SDK with its pinned `mdev`, Xvfb and a silent PulseAudio sink. No compilers.
 - `movian-build` is the same plus what builds the M7 core and Movian Go for Linux: compilers, `gdb`, `-dev` packages, Go,
   `gopls`, GLFW and FFmpeg. A fresh build runs in the same container.
+- `movian-android` builds the Movian Go APK: Go, a JDK, the Android NDK and SDK. It does not contain the other two, and
+  no `adb` or emulator. See [android](#android-building-the-movian-go-apk).
 
 They are not published to a registry: build them yourself. `compose` is not supported or tested.
 
@@ -169,13 +171,76 @@ podman stop -t 45 movian-go && podman rm movian-go
 ```
 
 Movian Go's CI builds its releases on `ubuntu-latest`. This image is newer (Ubuntu 26.04), so a program built here may not start on
-older systems: use it for development, not as a release. CEF, Windows and Android builds are not covered.
+older systems: use it for development, not as a release. CEF and Windows builds are not covered.
+
+## android: building the Movian Go APK
+
+The image downloads the Android NDK and SDK from Google. Read their
+[licence](https://developer.android.com/studio/terms): the build argument below says that **you** accept it, and
+without it the build stops. Keep the image on your machine, do not push it to a registry.
+
+```sh
+podman build $ARGS --build-arg ACCEPT_ANDROID_SDK_LICENSE=yes --target movian-android -t movian-android .
+```
+
+`KEY` is the absolute path of the debug keystore that signs the APK, usually `~/.android/debug.keystore`. Android
+installs an update only if it has the same key as the installed app, so use the same file everywhere. It is mounted
+read-only and is never in the image; without it no command below starts. Each command runs in a new container:
+
+```sh
+android() {
+  podman run --rm $RUN -v "$GO:$GO" -w "$GO" \
+    -v movian-android-cache:/home/movian/.cache -v movian-go-mod:/home/movian/go/pkg/mod \
+    --mount "type=bind,src=$KEY,dst=/home/movian/.android/debug.keystore,ro" movian-android "$@"
+}
+# SHA-256 of the key's certificate, written the way apksigner writes it
+CERT=$(android keytool -list -keystore /home/movian/.android/debug.keystore -storepass android |
+  sed -n 's/^Certificate fingerprint (SHA-256): //p' | tr -d : | tr A-F a-f); echo "$CERT"
+```
+
+An error or an empty line means that `KEY` is wrong.
+
+Once per checkout, build FFmpeg and libxml2 with the checkout's own scripts. They stay in the checkout as ignored
+files. The script also rewrites tracked `.pc` files; restore them, or the APK's version ends in `-dirty`:
+
+```sh
+android ./scripts/build_libxml2_android.sh && android ./scripts/build_ffmpeg_android.sh &&
+  git -C "$GO" restore 'ffmpeg/android/*.pc'
+```
+
+Then, after each edit, build `movian-go.apk` (arm64-v8a and armeabi-v7a). The last command prints the SHA-256 of the
+certificate that signed it, and fails if that is not your key's:
+
+```sh
+[ -n "$CERT" ] && android make apk &&
+  android apksigner verify --print-certs "$GO/movian-go.apk" | grep "certificate SHA-256 digest: $CERT"
+```
+
+To compile only the Android part of `make check-all-tags`. It must print `[check]` lines for arm64, arm and the arm64
+link and no `SKIP`; no output means that nothing was checked. It overwrites `movian-go` in the checkout:
+
+```sh
+android bash -o pipefail -c "make -n check-all-tags | sed -n '/^for ATAGS/,/^done/p' | bash"
+```
+
+The scripts keep libraries that exist, and Go does not notice new ones. If `scripts/deps.env`,
+`scripts/build_*_android.sh` or `ffmpeg/patches` changed, remove the old output, then repeat both steps:
+
+```sh
+rm -rf "$GO"/libcore_*.so "$GO"/ffmpeg/android/*/lib/*.a "$GO"/third_party/libxml2/android
+android go clean -cache
+```
+
+Use a separate checkout for this image, or remove `build` first (`chmod -R u+w "$GO/build" && rm -rf "$GO/build"`): it
+stores the path of the Go that made it, and an arm build with another Go would silently miss a patch. If the checkout
+is a Git worktree, mount its common `.git` as in the core section.
 
 ## Updating the versions
 
-All versions are in the `Dockerfile`: `SDK_REF`, `CORE_REF` and `MOVIAN_GO_REF` (full commit SHAs; the last one only for
-FFmpeg and GLFW), the Movian Go and Go downloads with their sha256, gopls by version (checked by Go's checksum database),
-TypeScript with its sha256, and the base image by digest. apt packages are not pinned: a rebuild takes the current ones.
+All versions are in the `Dockerfile`: `SDK_REF`, `CORE_REF` and `MOVIAN_GO_REF` (full commit SHAs; the last one only
+for FFmpeg and GLFW), the Movian Go and Go downloads with their sha256 (Go is in two places: `go-deps` and
+`movian-android`), gopls by version (checked by Go's checksum database), TypeScript and the Android packages with
+their sha256, and the base image by digest. apt packages are not pinned: a rebuild takes the current ones.
 
 To refresh the base image, pull its tag and put a printed digest after `tag@` (either one works on amd64):
 
