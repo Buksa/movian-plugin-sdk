@@ -110,8 +110,9 @@ for examples, limitations and verification.
 
 ## Container
 
-[`container/`](container/README.md) builds two Podman images: one with both Movian engines and this SDK for
-plugin checks and view previews without a network or a local core, and one that also builds the C core and Movian Go.
+[`container/`](container/README.md) builds three Podman images: one with both Movian engines and this SDK for
+plugin checks and view previews without a network or a local core, one that also builds the C core and Movian Go,
+and one that builds the Movian Go APK for Android.
 
 ## Checks before a commit and a push
 

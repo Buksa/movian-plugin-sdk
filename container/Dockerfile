@@ -99,6 +99,46 @@ COPY --chmod=755 scripts/lab-entrypoint.sh scripts/lab-smoke.sh /usr/local/bin/
 WORKDIR /workspace
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/lab-entrypoint.sh"]
 
+# Android builds of Movian Go. From `base`: it needs none of the Linux libraries, engines or tools of the other images.
+FROM base AS movian-android
+ARG ACCEPT_ANDROID_SDK_LICENSE=no
+RUN test "$ACCEPT_ANDROID_SDK_LICENSE" = yes || { echo 'movian-android downloads the Android SDK and NDK. Read \
+https://developer.android.com/studio/terms and, if you accept it, add --build-arg ACCEPT_ANDROID_SDK_LICENSE=yes' >&2; exit 1; }
+# patch: without it Movian Go's FFmpeg script skips its patches and still succeeds
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libc6-dev make patch pkg-config openjdk-17-jdk-headless && rm -rf /var/lib/apt/lists/*
+# the same Go as in go-deps
+RUN curl -fsSL -o /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz && \
+    echo '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/go.tgz' | sha256sum -c && \
+    tar -xzf /tmp/go.tgz -C /usr/local && rm /tmp/go.tgz
+# NDK 23.1.7779620, platform android-28 r06, build-tools 35.0.0. Google's index,
+# https://dl.google.com/android/repository/repository2-3.xml, has only sizes and SHA-1; the SHA-256 were computed from
+# files that matched both. chmod: the platform zip is readable by root only.
+RUN mkdir -p /opt/android/platforms /opt/android/build-tools /tmp/sdk && cd /tmp/sdk && \
+    for f in android-ndk-r23b-linux.zip platform-28_r06.zip build-tools_r35_linux.zip; do \
+      curl -fsSLO "https://dl.google.com/android/repository/$f" || exit 1; done && \
+    printf '%s  %s\n' \
+      c6e97f9c8cfe5b7be0a9e6c15af8e7a179475b7ded23e2d1c1fa0945d6fb4382 android-ndk-r23b-linux.zip \
+      8452dbbf9668a428abb243c4f02a943b7aa83af3cca627629a15c4c09f28e7bd platform-28_r06.zip \
+      bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88 build-tools_r35_linux.zip | sha256sum -c --strict && \
+    unzip -q android-ndk-r23b-linux.zip -d /opt/android && \
+    unzip -q platform-28_r06.zip -d p && mv p/* /opt/android/platforms/android-28 && \
+    unzip -q build-tools_r35_linux.zip -d b && mv b/* /opt/android/build-tools/35.0.0 && \
+    chmod -R a+rX /opt/android && cd / && rm -rf /tmp/sdk
+# ANDROID_GO_TC: Movian Go's arm build patches the runtime of this Go; by default it makes a copy that is never updated.
+# GOTOOLCHAIN=local: another Go, downloaded because go.mod asks for it, would silently miss that patch.
+ENV ANDROID_HOME=/opt/android ANDROID_NDK=/opt/android/android-ndk-r23b ANDROID_GO_TC=/usr/local/go GOTOOLCHAIN=local \
+    PATH=/usr/local/go/bin:/opt/android/build-tools/35.0.0:$PATH
+# owned by root: build_apk.sh cannot create a signing key when none is mounted
+RUN mkdir /home/movian/.android
+USER movian
+# a new named volume takes the owner of the directory it covers
+RUN mkdir -p ~/.cache ~/go/pkg/mod && go version && javac -version && aapt2 version && \
+    test -r "$ANDROID_HOME/platforms/android-28/android.jar" && \
+    "$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --version
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/tini", "--"]
+
 # last stage, so it is also what a build without --target makes
 FROM movian-dev-env AS movian-build
 USER root
