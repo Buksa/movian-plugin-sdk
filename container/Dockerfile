@@ -139,7 +139,6 @@ RUN mkdir -p ~/.cache ~/go/pkg/mod && go version && javac -version && aapt2 vers
 WORKDIR /workspace
 ENTRYPOINT ["/usr/bin/tini", "--"]
 
-# last stage, so it is also what a build without --target makes
 FROM movian-dev-env AS movian-build
 USER root
 ARG BUILD_PACKAGES
@@ -152,3 +151,15 @@ USER movian
 # a new named volume takes the owner of the directory it covers
 RUN mkdir -p ~/.cache/go-build ~/go/pkg/mod && go version && gopls version && gdb --version && \
     pkg-config --cflags --libs glfw3 && ! pkg-config --cflags --libs glfw3 | grep /src
+
+# movian-build plus what Movian Go's full check needs. Only the C compilers: nothing in it is C++ for Windows. win32 is the
+# thread variant that the plain gcc-mingw-w64 package makes the default; it does not change the program's DLLs.
+FROM movian-build AS movian-gate
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32 \
+    libcec-dev libavahi-client-dev rsync && rm -rf /var/lib/apt/lists/*
+USER movian
+
+# last stage: what a build without --target makes
+FROM movian-build

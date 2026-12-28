@@ -1,11 +1,13 @@
 # Movian containers
 
-Three images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
+Four images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
 
 - `movian-dev-env` checks plugins: Movian M7 built from a pinned commit, the released Movian Go, `movian-analyze`,
   this SDK with its pinned `mdev`, Xvfb and a silent PulseAudio sink. No compilers.
 - `movian-build` is the same plus what builds the M7 core and Movian Go for Linux: compilers, `gdb`, `-dev` packages, Go,
   `gopls`, GLFW and FFmpeg. A fresh build runs in the same container.
+- `movian-gate` is `movian-build` plus what Movian Go's full check needs: MinGW for Windows, the libcec and Avahi headers, `rsync`.
+  See [gate](#gate-movian-gos-full-check).
 - `movian-android` builds the Movian Go APK: Go, a JDK, the Android NDK and SDK. It does not contain the other two, and
   no `adb` or emulator. See [android](#android-building-the-movian-go-apk).
 
@@ -171,7 +173,76 @@ podman stop -t 45 movian-go && podman rm movian-go
 ```
 
 Movian Go's CI builds its releases on `ubuntu-latest`. This image is newer (Ubuntu 26.04), so a program built here may not start on
-older systems: use it for development, not as a release. CEF and Windows builds are not covered.
+older systems: use it for development, not as a release. For the Windows and CEF variants use
+[movian-gate](#gate-movian-gos-full-check).
+
+## gate: Movian Go's full check
+
+`movian-gate` has the tools to compile every Linux and Windows build variant of Movian Go (`make check-all-tags`), with CEF.
+It is a check, not a release build. There is no Android NDK: the Android variants print `SKIP`, use
+[movian-android](#android-building-the-movian-go-apk) for them.
+
+```sh
+podman build $ARGS --target movian-gate -t movian-gate .
+```
+
+`GO` is a clone made for this run, not your working copy: the scripts change tracked files. It is always mounted at `/src`,
+because Go's cache depends on the path. The volumes keep Go's builds, Go's modules and Movian Go's own cache of downloads and
+native libraries. Versions of Movian Go without that cache keep both in the checkout: move `.deps` (650 MB) to the next clone
+to save the downloads; FFmpeg's archive is already in the clone. `/gotmp` is in memory, which saves disk writes: about 0.6 GB at peak.
+On a small machine leave out `--tmpfs ...` and `-e GOTMPDIR=/gotmp`.
+
+```sh
+podman run -d --name movian-gate $RUN -v "$GO:/src" -w /src --tmpfs /gotmp:mode=1777 -e GOTMPDIR=/gotmp \
+  -v movian-gate-build:/home/movian/.cache/go-build -v movian-go-mod:/home/movian/go/pkg/mod \
+  -v movian-gate-native:/home/movian/.cache/movian-go movian-gate
+ready movian-gate
+```
+
+Do not set `CGO_CFLAGS` or `CGO_LDFLAGS` here, unlike in [go](#go-building-movian-go). The checkout's scripts build its own FFmpeg,
+and without the variables headers and libraries both come from there. The image's FFmpeg is for Linux only, and the
+variables would also reach the Windows builds, which then fail to link.
+
+```sh
+podman exec movian-gate bash -euc '
+  ./scripts/build_glfw_linux.sh
+  for p in linux64 windows64 windows32; do ./scripts/fetch_cef.sh $p; done
+  for a in amd64 386; do ./scripts/build_windows_deps.sh $a; done
+  ./scripts/build_ffmpeg.sh
+  for a in amd64 386; do ./scripts/build_ffmpeg_windows.sh $a; done
+  PKG_CONFIG_PATH=$PWD/third_party/cef/linux64 ANDROID_NDK= make check-all-tags
+  for t in "amd64 x86_64 windows64" "386 i686 windows32"; do set -- $t
+    export PKG_CONFIG_PATH=$PWD/third_party/cef/$3; pkg-config --exists --print-errors cef
+    GOOS=windows GOARCH=$1 CGO_ENABLED=1 CC=$2-w64-mingw32-gcc go build -tags "glfw webpopup cef" ./internal/...
+  done'
+```
+
+The loop at the end repeats two builds because `make` can lose their errors, skip a missing compiler or drop CEF without failing.
+If `fetch_cef.sh` was interrupted, start again from a new clone: the script accepts a half-unpacked CEF.
+
+`go test` needs `./scripts/build_ffmpeg.sh` first. `golangci-lint` is not in the image: run the version you need with `go run`,
+it stays in the volumes. After one run with a network, this works without one:
+
+```sh
+podman exec -e GOPROXY=file:///home/movian/go/pkg/mod/cache/download movian-gate \
+  go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./internal/event
+```
+
+When done, remove the container and the checkout:
+
+```sh
+podman stop -t 45 movian-gate && podman rm movian-gate
+```
+
+The volumes stay for the next run. Remove Go's builds before it if the image, FFmpeg or another native library has changed since:
+Go does not notice that, as described in [go](#go-building-movian-go).
+
+```sh
+podman volume rm movian-gate-build
+```
+
+`podman volume rm movian-gate-native` clears Movian Go's own cache. `movian-go-mod` holds only downloaded modules and is shared with
+the other sections.
 
 ## android: building the Movian Go APK
 
