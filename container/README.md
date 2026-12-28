@@ -194,7 +194,7 @@ android() {
     -v movian-android-cache:/home/movian/.cache -v movian-go-mod:/home/movian/go/pkg/mod \
     --mount "type=bind,src=$KEY,dst=/home/movian/.android/debug.keystore,ro" movian-android "$@"
 }
-# SHA-256 of the key's certificate, written the way apksigner writes it; an empty line means that KEY is wrong
+# SHA-256 of the key's certificate, written the way apksigner writes it; empty if KEY is wrong or Podman failed
 CERT=$(set -o pipefail; android keytool -list -keystore /home/movian/.android/debug.keystore -storepass android |
   sed -n 's/^Certificate fingerprint (SHA-256): //p' | tr -d : | tr A-F a-f) || CERT=; echo "$CERT"
 ```
@@ -205,17 +205,16 @@ or when a change or branch switch touched `go.mod`, `scripts/` or `ffmpeg/patche
 all of that. If unsure, run it; with the next APK it takes 2 to 3 minutes on 16 threads.
 
 ```sh
-git -C "$GO" diff --exit-code --stat -- 'ffmpeg/android/*.pc' && {
-  chmod -R u+w "$GO/build" 2>/dev/null
-  rm -rf "${GO:?}/build" "$GO"/libcore_*.so "$GO"/ffmpeg/android/*/lib/*.a "$GO"/third_party/libxml2/android
+[ -f "$GO/scripts/build_ffmpeg_android.sh" ] && git -C "$GO" diff --exit-code --stat -- 'ffmpeg/android/*.pc' &&
+  { [ ! -d "$GO/build" ] || chmod -R u+w "$GO/build"; } &&
+  rm -rf "$GO"/build "$GO"/libcore_*.so "$GO"/ffmpeg/android/*/lib/*.a "$GO"/third_party/libxml2/android &&
   android go clean -cache && android ./scripts/build_libxml2_android.sh && android ./scripts/build_ffmpeg_android.sh &&
-    git -C "$GO" restore 'ffmpeg/android/*.pc'
-}
+  git -C "$GO" restore 'ffmpeg/android/*.pc'
 ```
 
 The FFmpeg script rewrites these tracked `.pc` files, and the last line restores them, or the APK's version would end in
 `-dirty`. If the block only lists `.pc` files and stops, they have changes: stage or commit yours, or restore them if a
-failed build left them.
+failed build left them. If it stops without a message, `GO` is not a Movian Go checkout.
 
 Then, after each edit, build `movian-go.apk` (arm64-v8a and armeabi-v7a). The last command prints the SHA-256 of the
 certificate that signed it, and fails if that is not your key's:
