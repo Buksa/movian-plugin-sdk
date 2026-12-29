@@ -8,7 +8,7 @@ Four images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
   `gopls`, GLFW and FFmpeg. A fresh build runs in the same container.
 - `movian-gate` is `movian-build` plus what Movian Go's full check needs: MinGW for Windows, the libcec and Avahi headers, `rsync`.
   See [gate](#gate-movian-gos-full-check).
-- `movian-android` builds the Movian Go APK: Go, a JDK, the Android NDK and SDK. It does not contain the other two, and
+- `movian-android` builds the Movian Go APK: Go, a JDK, the Android NDK and SDK. It does not contain the other images, and
   no `adb` or emulator. See [android](#android-building-the-movian-go-apk).
 
 They are not published to a registry: build them yourself. `compose` is not supported or tested.
@@ -40,8 +40,23 @@ can read and change everything under `PLUGIN`, `WT`, `GO` and `OUT`, including f
 `.git/config`; a common `.git` mounted `:ro` is still readable. `--network none` blocks the network, not access to
 these files, and online mode can send them out.
 
-Start `mdev` sessions through `podman exec`, stop them with `mdev stop`. `podman stop -t 45` also stops them (up to two sessions: the entrypoint allows
-15 s each and 5 s for PulseAudio); plain `podman stop` kills after 10 s.
+### One command, or a container that stays
+
+`podman run --rm ... <image> <command>` starts Xvfb and PulseAudio, runs the command when they are ready and exits with its exit
+code. Only the command writes to stdout; the start-up lines go to stderr. Add `-i` if it reads stdin, `-it` for a shell. The image's
+own check, for example:
+
+```sh
+podman run --rm $RUN --network none -v "$OUT:/artifacts" movian-dev-env lab-smoke.sh c
+```
+
+When the command ends, its `mdev` sessions are stopped and the container is gone. For several commands that share a session or a
+build, start the container without a command (`podman run -d`), wait with `ready` and use `podman exec`, as the sections below do.
+An image built before this was added ignores the command and never exits: rebuild it. `movian-android` has no Xvfb or PulseAudio
+and always needs a command.
+
+In a container that stays, start `mdev` sessions through `podman exec`, stop them with `mdev stop`. `podman stop -t 45` also stops
+them (up to two sessions: the entrypoint allows 15 s each and 5 s for PulseAudio); plain `podman stop` kills after 10 s.
 
 ## lab: plugins without a network
 
@@ -189,8 +204,12 @@ podman build $ARGS --target movian-gate -t movian-gate .
 `GO` is a clone made for this run, not your working copy: the scripts change tracked files. It is always mounted at `/src`,
 because Go's cache depends on the path. The volumes keep Go's builds, Go's modules and Movian Go's own cache of downloads and
 native libraries. Versions of Movian Go without that cache keep both in the checkout: move `.deps` (650 MB) to the next clone
-to save the downloads; FFmpeg's archive is already in the clone. `/gotmp` is in memory, which saves disk writes: about 0.6 GB at peak.
-On a small machine leave out `--tmpfs ...` and `-e GOTMPDIR=/gotmp`.
+to save the downloads; FFmpeg's archive is already in the clone. `/gotmp` is in memory, which saves disk writes.
+
+With 16 parallel jobs the whole container took about 8 GB of memory at peak. Leaving out `--tmpfs ...` and `-e GOTMPDIR=/gotmp` saves
+only 0.6 GB of that. On a small machine run fewer jobs: put `taskset -c 0-3` before `bash` in the long command below. The scripts and Go
+then see 4 processors and start 4 jobs. (`FFMPEG_JOBS` limits only the FFmpeg scripts, and `podman run --cpuset-cpus` often does
+not work without root.)
 
 ```sh
 podman run -d --name movian-gate $RUN -v "$GO:/src" -w /src --tmpfs /gotmp:mode=1777 -e GOTMPDIR=/gotmp \
@@ -242,7 +261,8 @@ podman volume rm movian-gate-build
 ```
 
 `podman volume rm movian-gate-native` clears Movian Go's own cache. `movian-go-mod` holds only downloaded modules and is shared with
-the other sections.
+the [go](#go-building-movian-go) and [android](#android-building-the-movian-go-apk) sections: `podman volume rm movian-go-mod` clears
+it for all three, and the next build downloads them again.
 
 ## android: building the Movian Go APK
 
