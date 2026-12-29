@@ -12,14 +12,15 @@ script=$(realpath "${1:-$(dirname "$0")/../container/scripts/lab-entrypoint.sh}"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin" "$T/tmp"
 stub() { printf '#!/bin/sh\n%s\n' "$2" >"$T/bin/$1"; chmod +x "$T/bin/$1"; }
+leak="[ ! -e /proc/self/fd/3 ] || echo \"\$0 \$*\" >>'$T/leaks'"  # 3 is the command's stdout
 services() {
-  stub Xvfb "echo noise; touch '$T/x-up'; exec sleep 30"
-  stub pulseaudio "echo noise; echo \"\$*\" >>'$T/pulse.log'"
+  stub Xvfb "$leak; echo noise; touch '$T/x-up'; exec sleep 15"
+  stub pulseaudio "$leak; echo noise; echo \"\$*\" >>'$T/pulse.log'"
 }
 services
 stub mcookie 'echo 0'
 stub pactl 'echo "0 null-sink"'
-stub mdev "echo \"\$*\" >>'$T/mdev.log'"
+stub mdev "$leak; echo \"\$*\" >>'$T/mdev.log'"
 stub xauth :
 stub xdpyinfo "[ -e '$T/x-up' ]"
 
@@ -46,16 +47,18 @@ run true
 is 'cleanup stops mdev sessions' "$(cat "$T/mdev.log")" 'stop --name left'
 is 'cleanup stops PulseAudio' "$(tail -n1 "$T/pulse.log")" -k
 rm -r "$T/config"
+is 'services and cleanup do not hold stdout' "$(cat "$T/leaks" 2>/dev/null)" ''
 
-# in the background, for signals; a background job ignores INT unless told otherwise
+# start FILE [command]: in the background, for signals; returns when FILE exists. A background job ignores INT unless told
+# otherwise. `timeout --foreground` passes a signal to the script alone, not to its children, and kills it 5 s later.
 start() {
-  (trap - INT; exec "${clean[@]}" bash "$script" "$@") >"$T/out" 2>"$T/err" & pid=$!
-  for _ in {1..50}; do [[ -e $T/run/ready ]] && break; sleep 0.1; done
-  sleep 0.5
+  local up=$1; shift
+  (trap - INT; exec timeout --foreground -k 5 10 "${clean[@]}" bash "$script" "$@") >"$T/out" 2>"$T/err" & pid=$!
+  for _ in {1..50}; do [[ -e $up ]] && break; sleep 0.1; done
 }
 # 42: the command got the signal and decided. A script that only dies of it itself gives 143 or 130.
 for s in TERM INT; do
-  start sh -c "trap 'exit 42' $s; for i in 1 2 3 4 5 6; do sleep 0.5; done"
+  start "$T/$s" sh -c "trap 'exit 42' $s; touch '$T/$s'; for i in 1 2 3 4 5 6; do sleep 0.5; done"
   kill -$s $pid; wait $pid; is "$s reaches the command" $? 42
 done
 
@@ -65,7 +68,7 @@ services; stub pulseaudio 'exit 1'
 out=$(run echo ran); is 'no PulseAudio: exit code' $? 1; is 'no PulseAudio: command not run' "$out" ''
 services
 
-start
+start "$T/run/ready"; sleep 0.5
 kill -0 $pid; is 'no command: keeps running' $? 0
 is 'no command: ready file' "$(ls "$T/run/ready")" "$T/run/ready"
 is 'no command: service lines on stdout' "$(grep -c ready "$T/out")" 2

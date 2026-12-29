@@ -208,7 +208,8 @@ to save the downloads; FFmpeg's archive is already in the clone. `/gotmp` is in 
 
 With 16 parallel jobs the whole container took about 8 GB of memory at peak. Leaving out `--tmpfs ...` and `-e GOTMPDIR=/gotmp` saves
 only 0.6 GB of that. On a small machine run fewer jobs: put `taskset -c 0-3` before `bash` in the long command below. The scripts and Go
-then see 4 processors and start 4 jobs. (`FFMPEG_JOBS` limits only the FFmpeg scripts, and `podman run --cpuset-cpus` often does
+then see 4 processors and start 4 jobs. 0-3 is an example: the numbers must be among those that
+`podman exec movian-gate taskset -pc 1` prints. (`FFMPEG_JOBS` limits only the FFmpeg scripts, and `podman run --cpuset-cpus` often does
 not work without root.)
 
 ```sh

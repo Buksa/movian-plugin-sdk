@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts Xvfb and PulseAudio. With arguments: runs them as a command and exits with its code. Without: stays up.
 set -euo pipefail
-# with a command, stdout belongs to it alone
+# with a command, stdout belongs to it alone: no service may hold descriptor 3 open
 if (($#)); then exec 3>&1 >&2; fi
 mask=$(umask)
 umask 077
@@ -13,11 +13,12 @@ chmod 700 "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/pulse" "$HOME/.config/pulse"
 touch "$XAUTHORITY"
 chmod 600 "$XAUTHORITY"
 xauth -f "$XAUTHORITY" add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$(mcookie)"
-pulseaudio -D -n --exit-idle-time=-1 --load=module-null-sink --load=module-native-protocol-unix
-Xvfb "$DISPLAY" -screen 0 1280x720x24 -nolisten tcp -auth "$XAUTHORITY" &
+pulseaudio -D -n --exit-idle-time=-1 --load=module-null-sink --load=module-native-protocol-unix 3>&-
+Xvfb "$DISPLAY" -screen 0 1280x720x24 -nolisten tcp -auth "$XAUTHORITY" 3>&- &
 xpid=$!
 cleanup() {
     local dir base="${XDG_CONFIG_HOME:-$HOME/.config}/movian-devkit/sessions"
+    exec 3>&-
     for dir in "$base"/*; do
         [[ -f "$dir/control.json" ]] || continue
         timeout 15s mdev stop --name "${dir##*/}" >&2 || true
