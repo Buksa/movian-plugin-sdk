@@ -6,7 +6,8 @@ Four images from one `Dockerfile` (Ubuntu 26.04, linux/amd64, rootless Podman):
   this SDK with its pinned `mdev`, Xvfb and a silent PulseAudio sink. No compilers.
 - `movian-build` is the same plus what builds the M7 core and Movian Go for Linux: compilers, `gdb`, `-dev` packages, Go,
   `gopls`, GLFW and FFmpeg. A fresh build runs in the same container.
-- `movian-gate` is `movian-build` plus what Movian Go's full check needs: MinGW for Windows, the libcec and Avahi headers, `rsync`.
+- `movian-gate` is `movian-build` plus what Movian Go's full check needs: MinGW for Windows, the libcec and Avahi headers, `rsync`,
+  the libraries CEF links to.
   See [gate](#gate-movian-gos-full-check).
 - `movian-android` builds the Movian Go APK: Go, a JDK, the Android NDK and SDK. It does not contain the other images, and
   no `adb` or emulator. See [android](#android-building-the-movian-go-apk).

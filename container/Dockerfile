@@ -154,11 +154,13 @@ RUN mkdir -p ~/.cache/go-build ~/go/pkg/mod && go version && gopls version && gd
 
 # movian-build plus what Movian Go's full check needs. Only the C compilers: nothing in it is C++ for Windows. win32 is the
 # thread variant that the plain gcc-mingw-w64 package makes the default; it does not change the program's DLLs.
+# The last package line is what the linker needs for CEF's libcef.so.
 FROM movian-build AS movian-gate
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32 \
-    libcec-dev libavahi-client-dev rsync && rm -rf /var/lib/apt/lists/*
+    libcec-dev libavahi-client-dev rsync \
+    libnss3 libcups2t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libxdamage1 && rm -rf /var/lib/apt/lists/*
 USER movian
 
 # last stage: what a build without --target makes
